@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#020617" />
+  <title>مِيزاني • MIZANI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #020617;
+      color: #f8fafc;
+    }
+    
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+  </style>
+   <link rel="manifest" href="./manifest.json" />
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-emerald-500 selection:text-slate-950">
+
+  <!-- الشريط العلوي -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shadow-emerald-500/20">
+          م
+        </div>
+        <div>
+          <h1 class="text-lg md:text-xl font-extrabold tracking-tight text-white">مِيزاني <span class="text-emerald-400 text-sm font-bold">MIZANI</span></h1>
+          <p id="connectionBadge" class="text-xs text-slate-400" data-i18n="disconnected">غير متصل بقاعدة البيانات</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- خانة اختيار اللغة -->
+        <select id="langSelect" onchange="changeLanguage(this.value)" aria-label="Language" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer">
+          <option value="darija">🇲🇦 الدارجة</option>
+          <option value="ar">🇸🇦 العربية</option>
+          <option value="fr">🇫🇷 Français</option>
+          <option value="en">🇬🇧 English</option>
+        </select>
+
+        <div id="headerActions" class="hidden flex items-center gap-2">
+          <button onclick="exportCSV()" data-i18n="exportCsv" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition">
+            تصدير CSV
+          </button>
+          <button onclick="handleSignOut()" data-i18n="signOut" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition">
+            تسجيل الخروج
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- شاشة الربط وتسجيل الدخول -->
+    <section id="authSection" class="max-w-lg mx-auto mt-6 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-5">
+      <div class="text-center space-y-1">
+        <h2 class="text-2xl font-extrabold text-white" data-i18n="welcomeTitle">مرحباً بك في مِيزاني</h2>
+        <p class="text-xs md:text-sm text-slate-400" data-i18n="welcomeSub">دخل مفتاح Supabase وحسابك باش تتحفظ فلوسك وخاناتك فالسحابة</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="projectUrlLabel">Project URL (مضبوط تلقائياً)</label>
+          <input id="sbUrlInput" type="text" value="https://pytjlficqpcuhflciwce.supabase.co" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-300 focus:outline-none focus:border-emerald-500" dir="ltr" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="pubKeyLabel">Publishable Key (sb_publishable_...)</label>
+          <input id="sbKeyInput" type="text" data-i18n-placeholder="pubKeyPlaceholder" placeholder="لصق هنا مفتاح sb_publishable_..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" dir="ltr" />
+        </div>
+
+        <div class="pt-2 border-t border-slate-800/80">
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="emailLabel">البريد الإلكتروني (Email)</label>
+          <input id="emailInput" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="passLabel">كلمة السر (Password)</label>
+          <input id="passwordInput" type="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+        </div>
+      </div>
+
+      <div id="authFeedback" class="hidden rounded-xl p-3 text-xs font-semibold"></div>
+
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button id="btnSignIn" onclick="handleAuth('signin')" data-i18n="signInBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
+          تسجيل الدخول
+        </button>
+        <button id="btnSignUp" onclick="handleAuth('signup')" data-i18n="signUpBtn" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-sm transition">
+          إنشاء حساب جديد
+        </button>
+      </div>
+    </section>
+
+    <!-- لوحة التحكم الرئيسية للتطبيق -->
+    <section id="dashboardSection" class="hidden space-y-6">
+
+      <!-- بطاقات الملخص المالي -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-gradient-to-br from-slate-900 to-slate-900/60 border border-emerald-500/30 rounded-2xl p-5">
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statTotalTitle">المبلغ الإجمالي (لو مومنت)</span>
+          <div id="statTotalBalance" class="text-2xl font-extrabold text-emerald-400 mt-1">0.00 DH</div>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statTotalSub">رأس المال اللي عندك حالياً</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statAllocTitle">مجموع الموزع فالخانات</span>
+          <div id="statAllocated" class="text-2xl font-extrabold text-sky-400 mt-1">0.00 DH</div>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statAllocSub">الباقي داخل الخانات دابا</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statUnallocTitle">غير الموزع (الاحتياط)</span>
+          <div id="statUnallocated" class="text-2xl font-extrabold text-amber-400 mt-1">0.00 DH</div>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statUnallocSub">فلوس مازال ما تفرقاتش</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statSpentTitle">مجموع المصاريف المسجلة</span>
+          <div id="statTotalSpent" class="text-2xl font-extrabold text-rose-400 mt-1">0.00 DH</div>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statSpentSub">كل ما تم خصمه من الخانات</p>
+        </div>
+      </div>
+
+      <!-- تعديل المبلغ الإجمالي + زر تعبئة خانات جاهزة -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="text-sm font-bold text-slate-200" data-i18n="updateTotalLabel">تحديث المبلغ الإجمالي:</label>
+          <input id="totalBalanceInput" type="number" step="0.01" placeholder="5000" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm w-40 text-white focus:outline-none focus:border-emerald-500" />
+          <button onclick="updateTotalBalance()" data-i18n="saveBalanceBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+            حفظ المبلغ
+          </button>
+          <button onclick="addMoneyToTotal()" data-i18n="addMoneyBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-semibold text-xs transition">
+            + زيادة مبلغ جديد
+          </button>
+        </div>
+
+        <button onclick="seedDefaultEnvelopes()" data-i18n="seedEnvelopesBtn" class="px-4 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 font-semibold text-xs transition">
+          ✨ إضافة خانات جاهزة (اللباس، الطوموبيل، الماكلة...)
+        </button>
+      </div>
+
+      <!-- إضافة خانة جديدة -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <h3 class="text-base font-extrabold text-white" data-i18n="addEnvSectionTitle">إضافة خانة جديدة لتقسيم الفلوس</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <select id="newEnvIcon" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
+            <option value="👕" data-i18n="optClothes">👕 اللباس</option>
+            <option value="🚗" data-i18n="optCar">🚗 الطوموبيل والوقود</option>
+            <option value="🛒" data-i18n="optFood">🛒 الماكلة والتقدية</option>
+            <option value="🧾" data-i18n="optBills">🧾 الفواتير والانترنت</option>
+            <option value="☕" data-i18n="optOuting">☕ الخروج والقهوة</option>
+            <option value="💰" data-i18n="optSavings">💰 الادخار</option>
+            <option value="🏥" data-i18n="optHealth">🏥 الصحة والدواء</option>
+            <option value="📦" data-i18n="optOther">📦 خانة أخرى</option>
+          </select>
+
+          <input id="newEnvName" type="text" data-i18n-placeholder="envNamePlaceholder" placeholder="اسم الخانة (مثلاً: الطوموبيل)" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+
+          <input id="newEnvAmount" type="number" step="0.01" data-i18n-placeholder="envAmountPlaceholder" placeholder="المبلغ بالدرهم (DH)" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+
+          <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2">
+            <span class="text-xs text-slate-400" data-i18n="colorLabel">اللون:</span>
+            <input id="newEnvColor" type="color" value="#10b981" class="w-full h-7 bg-transparent cursor-pointer border-0" />
+          </div>
+
+          <button onclick="createEnvelope()" data-i18n="addEnvBtn" class="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition">
+            + إضافة الخانة
+          </button>
+        </div>
+      </div>
+
+      <!-- شبكة الخانات -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-extrabold text-white" data-i18n="yourEnvelopesTitle">خانات الميزانية ديالك</h3>
+          <span id="envelopesCount" class="text-xs text-slate-400">0</span>
+        </div>
+        <div id="envelopesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- قسم الإحصائيات والرسوم البيانية -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="text-base font-extrabold text-white mb-4" data-i18n="chartAllocTitle">توزيع الفلوس على الخانات</h3>
+          <div class="h-64 flex items-center justify-center">
+            <canvas id="allocationChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5">
+          <h3 class="text-base font-extrabold text-white mb-4" data-i18n="chartSpendTitle">مقارنة الرصيد المتبقي vs المصاريف لكل خانة</h3>
+          <div class="h-64 flex items-center justify-center">
+            <canvas id="spendingChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- سجل المصاريف -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-extrabold text-white" data-i18n="expensesLogTitle">سجل المصاريف الأخيرة</h3>
+          <span id="expensesCount" class="text-xs text-slate-400">0</span>
+        </div>
+        <div id="expensesList" class="space-y-2 max-h-80 overflow-y-auto"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    const I18N = {
+      darija: {
+        dir: 'rtl',
+        lang: 'ar',
+        disconnected: 'غير متصل بقاعدة البيانات',
+        connectedPrefix: 'متصل: ',
+        exportCsv: 'تصدير CSV',
+        signOut: 'تسجيل الخروج',
+        welcomeTitle: 'مرحباً بك في مِيزاني',
+        welcomeSub: 'دخل مفتاح Supabase وحسابك باش تتحفظ فلوسك وخاناتك فالسحابة',
+        projectUrlLabel: 'Project URL (مضبوط تلقائياً)',
+        pubKeyLabel: 'Publishable Key (sb_publishable_...)',
+        pubKeyPlaceholder: 'لصق هنا مفتاح sb_publishable_...',
+        emailLabel: 'البريد الإلكتروني (Email)',
+        passLabel: 'كلمة السر (Password)',
+        signInBtn: 'تسجيل الدخول',
+        signUpBtn: 'إنشاء حساب جديد',
+        statTotalTitle: 'المبلغ الإجمالي (لو مومنت)',
+        statTotalSub: 'رأس المال اللي عندك حالياً',
+        statAllocTitle: 'مجموع الموزع فالخانات',
+        statAllocSub: 'الباقي داخل الخانات دابا',
+        statUnallocTitle: 'غير الموزع (الاحتياط)',
+        statUnallocSub: 'فلوس مازال ما تفرقاتش',
+        statSpentTitle: 'مجموع المصاريف المسجلة',
+        statSpentSub: 'كل ما تم خصمه من الخانات',
+        updateTotalLabel: 'تحديث المبلغ الإجمالي:',
+        saveBalanceBtn: 'حفظ المبلغ',
+        addMoneyBtn: '+ زيادة مبلغ جديد',
+        seedEnvelopesBtn: '✨ إضافة خانات جاهزة (اللباس، الطوموبيل، الماكلة...)',
+        addEnvSectionTitle: 'إضافة خانة جديدة لتقسيم الفلوس',
+        optClothes: '👕 اللباس',
+        optCar: '🚗 الطوموبيل والوقود',
+        optFood: '🛒 الماكلة والتقدية',
+        optBills: '🧾 الفواتير والانترنت',
+        optOuting: '☕ الخروج والقهوة',
+        optSavings: '💰 الادخار',
+        optHealth: '🏥 الصحة والدواء',
+        optOther: '📦 خانة أخرى',
+        envNamePlaceholder: 'اسم الخانة (مثلاً: الطوموبيل)',
+        envAmountPlaceholder: 'المبلغ بالدرهم (DH)',
+        colorLabel: 'اللون:',
+        addEnvBtn: '+ إضافة الخانة',
+        yourEnvelopesTitle: 'خانات الميزانية ديالك',
+        envelopesUnit: 'خانات',
+        emptyEnvelopes: 'مازال ما عندك حتى خانة. زيد خانة جديدة من الفوق أو اضغط على "إضافة خانات جاهزة".',
+        spentLabel: 'المصروف: ',
+        deleteBtn: 'حذف',
+        remainingLabel: 'الباقي فالخانة',
+        spendBtn: '- خصم مصروف',
+        topUpBtn: '+ تعبئة الخانة',
+        chartAllocTitle: 'توزيع الفلوس على الخانات',
+        chartSpendTitle: 'مقارنة الرصيد المتبقي vs المصاريف لكل خانة',
+        chartNoData: 'ما كايناش بيانات',
+        chartRemSeries: 'المتبقي (DH)',
+        chartSpentSeries: 'المصروف (DH)',
+        expensesLogTitle: 'سجل المصاريف الأخيرة',
+        opsUnit: 'عملية',
+        emptyExpenses: 'ما كاين حتى مصروف مسجل حالياً.',
+        promptAddTotal: 'شحال بغيتي تزيد على المبلغ الإجمالي (DH)؟',
+        alertEnterEnvName: 'كتب اسم الخانة أولاً.',
+        promptSpendAmount: 'شحال صرفتي فـ "{name}" (DH)؟',
+        promptSpendNote: 'فاش صرفتي هاد المبلغ؟ (اختياري):',
+        promptTopUp: 'شحال بغيتي تزيد فهاد الخانة (DH)؟',
+        confirmDeleteEnv: 'واش متأكد بغيتي تحذف هاد الخانة؟',
+        defaults: [
+          { name: 'اللباس', icon: '👕', color: '#38bdf8' },
+          { name: 'الطوموبيل والوقود', icon: '🚗', color: '#f59e0b' },
+          { name: 'الماكلة والتقدية', icon: '🛒', color: '#10b981' },
+          { name: 'الفواتير والانترنت', icon: '🧾', color: '#a855f7' },
+          { name: 'الادخار', icon: '💰', color: '#22c55e' }
+        ]
+      },
+      ar: {
+        dir: 'rtl',
+        lang: 'ar',
+        disconnected: 'غير متصل بقاعدة البيانات',
+        connectedPrefix: 'متصل: ',
+        exportCsv: 'تصدير CSV',
+        signOut: 'تسجيل الخروج',
+        welcomeTitle: 'مرحباً بك في مِيزاني',
+        welcomeSub: 'أدخل مفتاح Supabase وحسابك لحفظ أموالك ومخصصاتك في السحابة',
+        projectUrlLabel: 'رابط المشروع (Project URL)',
+        pubKeyLabel: 'المفتاح العام (Publishable Key)',
+        pubKeyPlaceholder: 'الصق هنا مفتاح sb_publishable_...',
+        emailLabel: 'البريد الإلكتروني',
+        passLabel: 'كلمة المرور',
+        signInBtn: 'تسجيل الدخول',
+        signUpBtn: 'إنشاء حساب جديد',
+        statTotalTitle: 'إجمالي الرصيد المتاح',
+        statTotalSub: 'رأس المال الحالي لديك',
+        statAllocTitle: 'إجمالي الموزع في الخانات',
+        statAllocSub: 'المتبقي داخل الخانات حالياً',
+        statUnallocTitle: 'غير الموزع (الاحتياطي)',
+        statUnallocSub: 'أموال لم يتم تقسيمها بعد',
+        statSpentTitle: 'إجمالي المصروفات المسجلة',
+        statSpentSub: 'كل ما تم خصمه من الخانات',
+        updateTotalLabel: 'تحديث الرصيد الإجمالي:',
+        saveBalanceBtn: 'حفظ الرصيد',
+        addMoneyBtn: '+ إضافة مبلغ جديد',
+        seedEnvelopesBtn: '✨ إضافة خانات جاهزة (الملابس، السيارة، الطعام...)',
+        addEnvSectionTitle: 'إضافة خانة جديدة لتقسيم الميزانية',
+        optClothes: '👕 الملابس',
+        optCar: '🚗 السيارة والوقود',
+        optFood: '🛒 الطعام والمشتريات',
+        optBills: '🧾 الفواتير والإنترنت',
+        optOuting: '☕ الترفيه والمقاهي',
+        optSavings: '💰 الادخار',
+        optHealth: '🏥 الصحة والدواء',
+        optOther: '📦 خانة أخرى',
+        envNamePlaceholder: 'اسم الخانة (مثال: السيارة)',
+        envAmountPlaceholder: 'المبلغ بالدرهم (DH)',
+        colorLabel: 'اللون:',
+        addEnvBtn: '+ إضافة الخانة',
+        yourEnvelopesTitle: 'خانات الميزانية الخاصة بك',
+        envelopesUnit: 'خانات',
+        emptyEnvelopes: 'لا توجد أي خانة بعد. أضف خانة جديدة من الأعلى أو اضغط على "إضافة خانات جاهزة".',
+        spentLabel: 'المصروف: ',
+        deleteBtn: 'حذف',
+        remainingLabel: 'المتبقي في الخانة',
+        spendBtn: '- خصم مصروف',
+        topUpBtn: '+ تعبئة الخانة',
+        chartAllocTitle: 'توزيع الأموال على الخانات',
+        chartSpendTitle: 'مقارنة الرصيد المتبقي مقابل المصروفات',
+        chartNoData: 'لا توجد بيانات',
+        chartRemSeries: 'المتبقي (DH)',
+        chartSpentSeries: 'المصروف (DH)',
+        expensesLogTitle: 'سجل المصروفات الأخيرة',
+        opsUnit: 'عملية',
+        emptyExpenses: 'لا توجد أي مصروفات مسجلة حالياً.',
+        promptAddTotal: 'كم تريد إضافته إلى الرصيد الإجمالي (DH)؟',
+        alertEnterEnvName: 'يرجى إدخال اسم الخانة أولاً.',
+        promptSpendAmount: 'كم أنفقت في "{name}" (DH)؟',
+        promptSpendNote: 'فيما أنفقت هذا المبلغ؟ (اختياري):',
+        promptTopUp: 'كم تريد إضافته إلى هذه الخانة (DH)؟',
+        confirmDeleteEnv: 'هل أنت متأكد من حذف هذه الخانة؟',
+        defaults: [
+          { name: 'الملابس', icon: '👕', color: '#38bdf8' },
+          { name: 'السيارة والوقود', icon: '🚗', color: '#f59e0b' },
+          { name: 'الطعام والمشتريات', icon: '🛒', color: '#10b981' },
+          { name: 'الفواتير والإنترنت', icon: '🧾', color: '#a855f7' },
+          { name: 'الادخار', icon: '💰', color: '#22c55e' }
+        ]
+      },
+      fr: {
+        dir: 'ltr',
+        lang: 'fr',
+        disconnected: 'Déconnecté de la base de données',
+        connectedPrefix: 'Connecté : ',
+        exportCsv: 'Exporter CSV',
+        signOut: 'Déconnexion',
+        welcomeTitle: 'Bienvenue sur MIZANI',
+        welcomeSub: 'Entrez votre clé Supabase et votre compte pour sauvegarder votre budget dans le cloud',
+        projectUrlLabel: 'Project URL (configuré automatiquement)',
+        pubKeyLabel: 'Publishable Key (sb_publishable_...)',
+        pubKeyPlaceholder: 'Collez ici la clé sb_publishable_...',
+        emailLabel: 'Adresse e-mail',
+        passLabel: 'Mot de passe',
+        signInBtn: 'Se connecter',
+        signUpBtn: 'Créer un compte',
+        statTotalTitle: 'Solde total disponible',
+        statTotalSub: 'Votre capital actuel',
+        statAllocTitle: 'Total alloué aux enveloppes',
+        statAllocSub: 'Reste dans les enveloppes',
+        statUnallocTitle: 'Non alloué (Réserve)',
+        statUnallocSub: 'Fonds pas encore répartis',
+        statSpentTitle: 'Total des dépenses',
+        statSpentSub: 'Total déduit des enveloppes',
+        updateTotalLabel: 'Mettre à jour le solde total :',
+        saveBalanceBtn: 'Enregistrer',
+        addMoneyBtn: '+ Ajouter un montant',
+        seedEnvelopesBtn: '✨ Ajouter des enveloppes types (Vêtements, Voiture, Courses...)',
+        addEnvSectionTitle: 'Ajouter une nouvelle enveloppe budgétaire',
+        optClothes: '👕 Vêtements',
+        optCar: '🚗 Voiture & Carburant',
+        optFood: '🛒 Alimentation & Courses',
+        optBills: '🧾 Factures & Internet',
+        optOuting: '☕ Sorties & Café',
+        optSavings: '💰 Épargne',
+        optHealth: '🏥 Santé & Pharmacie',
+        optOther: '📦 Autre catégorie',
+        envNamePlaceholder: 'Nom de l’enveloppe (ex: Voiture)',
+        envAmountPlaceholder: 'Montant en DH',
+        colorLabel: 'Couleur :',
+        addEnvBtn: '+ Ajouter',
+        yourEnvelopesTitle: 'Vos enveloppes budgétaires',
+        envelopesUnit: 'enveloppes',
+        emptyEnvelopes: 'Aucune enveloppe pour le moment. Créez-en une ci-dessus ou ajoutez les enveloppes types.',
+        spentLabel: 'Dépensé : ',
+        deleteBtn: 'Supprimer',
+        remainingLabel: 'Reste dans l’enveloppe',
+        spendBtn: '- Déduire dépense',
+        topUpBtn: '+ Recharger',
+        chartAllocTitle: 'Répartition par enveloppe',
+        chartSpendTitle: 'Solde restant vs Dépenses par enveloppe',
+        chartNoData: 'Aucune donnée',
+        chartRemSeries: 'Restant (DH)',
+        chartSpentSeries: 'Dépensé (DH)',
+        expensesLogTitle: 'Historique des dernières dépenses',
+        opsUnit: 'opérations',
+        emptyExpenses: 'Aucune dépense enregistrée pour le moment.',
+        promptAddTotal: 'Quel montant souhaitez-vous ajouter au solde total (DH) ?',
+        alertEnterEnvName: 'Veuillez saisir le nom de l’enveloppe.',
+        promptSpendAmount: 'Combien avez-vous dépensé pour "{name}" (DH) ?',
+        promptSpendNote: 'Description de la dépense (optionnel) :',
+        promptTopUp: 'Quel montant ajouter à cette enveloppe (DH) ?',
+        confirmDeleteEnv: 'Voulez-vous vraiment supprimer cette enveloppe ?',
+        defaults: [
+          { name: 'Vêtements', icon: '👕', color: '#38bdf8' },
+          { name: 'Voiture & Carburant', icon: '🚗', color: '#f59e0b' },
+          { name: 'Alimentation', icon: '🛒', color: '#10b981' },
+          { name: 'Factures & Internet', icon: '🧾', color: '#a855f7' },
+          { name: 'Épargne', icon: '💰', color: '#22c55e' }
+        ]
+      },
+      en: {
+        dir: 'ltr',
+        lang: 'en',
+        disconnected: 'Disconnected from database',
+        connectedPrefix: 'Connected: ',
+        exportCsv: 'Export CSV',
+        signOut: 'Sign Out',
+        welcomeTitle: 'Welcome to MIZANI',
+        welcomeSub: 'Enter your Supabase key and account to sync your budget in the cloud',
+        projectUrlLabel: 'Project URL (auto-filled)',
+        pubKeyLabel: 'Publishable Key (sb_publishable_...)',
+        pubKeyPlaceholder: 'Paste sb_publishable_... key here',
+        emailLabel: 'Email Address',
+        passLabel: 'Password',
+        signInBtn: 'Sign In',
+        signUpBtn: 'Create Account',
+        statTotalTitle: 'Total Balance',
+        statTotalSub: 'Your current available funds',
+        statAllocTitle: 'Total Allocated',
+        statAllocSub: 'Remaining inside envelopes',
+        statUnallocTitle: 'Unallocated (Reserve)',
+        statUnallocSub: 'Funds not assigned yet',
+        statSpentTitle: 'Total Recorded Expenses',
+        statSpentSub: 'Total deducted from envelopes',
+        updateTotalLabel: 'Update Total Balance:',
+        saveBalanceBtn: 'Save Balance',
+        addMoneyBtn: '+ Add Funds',
+        seedEnvelopesBtn: '✨ Add Starter Envelopes (Clothes, Car, Groceries...)',
+        addEnvSectionTitle: 'Add New Budget Envelope',
+        optClothes: '👕 Clothes',
+        optCar: '🚗 Car & Fuel',
+        optFood: '🛒 Food & Groceries',
+        optBills: '🧾 Bills & Internet',
+        optOuting: '☕ Outings & Coffee',
+        optSavings: '💰 Savings',
+        optHealth: '🏥 Health & Pharmacy',
+        optOther: '📦 Other Category',
+        envNamePlaceholder: 'Envelope name (e.g., Car)',
+        envAmountPlaceholder: 'Amount in DH',
+        colorLabel: 'Color:',
+        addEnvBtn: '+ Add Envelope',
+        yourEnvelopesTitle: 'Your Budget Envelopes',
+        envelopesUnit: 'envelopes',
+        emptyEnvelopes: 'No envelopes yet. Create one above or click "Add Starter Envelopes".',
+        spentLabel: 'Spent: ',
+        deleteBtn: 'Delete',
+        remainingLabel: 'Remaining in envelope',
+        spendBtn: '- Deduct Expense',
+        topUpBtn: '+ Top Up',
+        chartAllocTitle: 'Funds Distribution by Envelope',
+        chartSpendTitle: 'Remaining Balance vs Expenses per Envelope',
+        chartNoData: 'No data',
+        chartRemSeries: 'Remaining (DH)',
+        chartSpentSeries: 'Spent (DH)',
+        expensesLogTitle: 'Recent Expenses Log',
+        opsUnit: 'entries',
+        emptyExpenses: 'No expenses recorded yet.',
+        promptAddTotal: 'How much do you want to add to Total Balance (DH)?',
+        alertEnterEnvName: 'Please enter an envelope name first.',
+        promptSpendAmount: 'How much did you spend on "{name}" (DH)?',
+        promptSpendNote: 'Short note (optional):',
+        promptTopUp: 'How much do you want to add to this envelope (DH)?',
+        confirmDeleteEnv: 'Are you sure you want to delete this envelope?',
+        defaults: [
+          { name: 'Clothes', icon: '👕', color: '#38bdf8' },
+          { name: 'Car & Fuel', icon: '🚗', color: '#f59e0b' },
+          { name: 'Food & Groceries', icon: '🛒', color: '#10b981' },
+          { name: 'Bills & Internet', icon: '🧾', color: '#a855f7' },
+          { name: 'Savings', icon: '💰', color: '#22c55e' }
+        ]
+      }
+    };
+
+    // الدارجة هي اللغة الأصلية الافتراضية
+    let currentLang = localStorage.getItem('mizani_lang') || 'darija';
+    if (!I18N[currentLang]) currentLang = 'darija';
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.darija[key] || key;
+    }
+
+    function applyTranslations() {
+      const pack = I18N[currentLang];
+      document.documentElement.dir = pack.dir;
+      document.documentElement.lang = pack.lang;
+      document.getElementById('langSelect').value = currentLang;
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const k = el.getAttribute('data-i18n');
+        if (pack[k]) el.textContent = pack[k];
+      });
+
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+        const k = el.getAttribute('data-i18n-placeholder');
+        if (pack[k]) el.setAttribute('placeholder', pack[k]);
+      });
+
+      const badge = document.getElementById('connectionBadge');
+      if (currentUser) {
+        badge.textContent = pack.connectedPrefix + (currentUser.email || '');
+      } else {
+        badge.textContent = pack.disconnected;
+      }
+    }
+
+    function changeLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem('mizani_lang', lang);
+      applyTranslations();
+      if (currentUser) renderUI();
+    }
+
+    let supabaseClient = null;
+    let currentUser = null;
+    let state = {
+      totalBalance: 0,
+      envelopes: [],
+      expenses: []
+    };
+    let allocationChartInstance = null;
+    let spendingChartInstance = null;
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      applyTranslations();
+
+      const savedUrl = localStorage.getItem('mizani_sb_url');
+      const savedKey = localStorage.getItem('mizani_sb_key');
+      if (savedUrl) document.getElementById('sbUrlInput').value = savedUrl;
+      if (savedKey) {
+        document.getElementById('sbKeyInput').value = savedKey;
+        supabaseClient = window.supabase.createClient(savedUrl || 'https://pytjlficqpcuhflciwce.supabase.co', savedKey);
+        const { data } = await supabaseClient.auth.getSession();
+        if (data?.session?.user) {
+          currentUser = data.session.user;
+          enterDashboard();
+          await refreshAllData();
+        }
+      }
+    });
+
+    function showAuthMessage(text, isError = true) {
+      const box = document.getElementById('authFeedback');
+      box.classList.remove('hidden', 'bg-rose-500/15', 'text-rose-300', 'border', 'border-rose-500/30', 'bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/30');
+      if (isError) {
+        box.classList.add('bg-rose-500/15', 'text-rose-300', 'border', 'border-rose-500/30');
+      } else {
+        box.classList.add('bg-emerald-500/15', 'text-emerald-300', 'border', 'border-emerald-500/30');
+      }
+      box.textContent = text;
+    }
+
+    async function handleAuth(type) {
+      const url = document.getElementById('sbUrlInput').value.trim();
+      const key = document.getElementById('sbKeyInput').value.trim();
+      const email = document.getElementById('emailInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+
+      if (!url || !key) {
+        showAuthMessage('Project URL & Publishable Key required.');
+        return;
+      }
+      if (!email || !password) {
+        showAuthMessage('Email & Password required.');
+        return;
+      }
+
+      localStorage.setItem('mizani_sb_url', url);
+      localStorage.setItem('mizani_sb_key', key);
+      supabaseClient = window.supabase.createClient(url, key);
+
+      showAuthMessage('...', false);
+
+      const response = type === 'signup'
+        ? await supabaseClient.auth.signUp({ email, password })
+        : await supabaseClient.auth.signInWithPassword({ email, password });
+
+      if (response.error) {
+        showAuthMessage(response.error.message);
+        return;
+      }
+
+      if (response.data?.session && response.data?.user) {
+        currentUser = response.data.user;
+        enterDashboard();
+        await refreshAllData();
+      } else {
+        showAuthMessage('Check your email to confirm, then click Sign In.', false);
+      }
+    }
+
+    function enterDashboard() {
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('dashboardSection').classList.remove('hidden');
+      document.getElementById('headerActions').classList.remove('hidden');
+      const badge = document.getElementById('connectionBadge');
+      badge.textContent = t('connectedPrefix') + (currentUser?.email || '');
+      badge.classList.replace('text-slate-400', 'text-emerald-400');
+    }
+
+    async function handleSignOut() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      currentUser = null;
+      document.getElementById('dashboardSection').classList.add('hidden');
+      document.getElementById('headerActions').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      const badge = document.getElementById('connectionBadge');
+      badge.textContent = t('disconnected');
+      badge.classList.replace('text-emerald-400', 'text-slate-400');
+    }
+
+    async function refreshAllData() {
+      if (!supabaseClient) return;
+
+      const [walletRes, envRes, expRes] = await Promise.all([
+        supabaseClient.from('wallet_state').select('*').eq('id', 'main').maybeSingle(),
+        supabaseClient.from('envelopes').select('*').order('created_at', { ascending: true }),
+        supabaseClient.from('expenses').select('*').order('spent_at', { ascending: false }).limit(50)
+      ]);
+
+      state.totalBalance = Number(walletRes.data?.total_balance || 0);
+      state.envelopes = envRes.data || [];
+      state.expenses = expRes.data || [];
+
+      renderUI();
+    }
+
+    function renderUI() {
+      const allocatedSum = state.envelopes.reduce((acc, e) => acc + Number(e.allocated_amount || 0), 0);
+      const spentSum = state.expenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+      const unallocated = state.totalBalance - allocatedSum;
+
+      document.getElementById('statTotalBalance').textContent = formatDH(state.totalBalance);
+      document.getElementById('statAllocated').textContent = formatDH(allocatedSum);
+      document.getElementById('statUnallocated').textContent = formatDH(unallocated);
+      document.getElementById('statTotalSpent').textContent = formatDH(spentSum);
+      document.getElementById('totalBalanceInput').value = state.totalBalance;
+
+      document.getElementById('envelopesCount').textContent = `${state.envelopes.length} ${t('envelopesUnit')}`;
+      const grid = document.getElementById('envelopesGrid');
+      grid.innerHTML = '';
+
+      if (state.envelopes.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-slate-900/60 border border-dashed border-slate-700 rounded-2xl p-8 text-center text-slate-400 text-sm">
+            ${escapeHtml(t('emptyEnvelopes'))}
+          </div>
+        `;
+      } else {
+        state.envelopes.forEach(env => {
+          const envSpent = state.expenses
+            .filter(x => x.envelope_id === env.id)
+            .reduce((s, x) => s + Number(x.amount || 0), 0);
+          const remaining = Number(env.allocated_amount || 0);
+          const initialTotal = remaining + envSpent;
+          const pct = initialTotal > 0 ? Math.min(100, Math.round((remaining / initialTotal) * 100)) : 0;
+
+          const card = document.createElement('div');
+          card.className = 'bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4 hover:border-slate-700 transition';
+          card.innerHTML = `
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl" style="background:${env.color}22; border:1px solid ${env.color}55;">
+                    ${env.icon}
+                  </span>
+                  <div>
+                    <h4 class="font-extrabold text-white text-base">${escapeHtml(env.name)}</h4>
+                    <span class="text-xs text-slate-400">${escapeHtml(t('spentLabel'))}${formatDH(envSpent)}</span>
+                  </div>
+                </div>
+                <button onclick="deleteEnvelope('${env.id}')" class="text-slate-500 hover:text-rose-400 text-xs px-2 py-1 rounded-lg">
+                  ${escapeHtml(t('deleteBtn'))}
+                </button>
+              </div>
+
+              <div>
+                <div class="flex justify-between items-baseline mb-1">
+                  <span class="text-xs text-slate-400">${escapeHtml(t('remainingLabel'))}</span>
+                  <span class="text-lg font-extrabold" style="color:${env.color}">${formatDH(remaining)}</span>
+                </div>
+                <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full transition-all" style="width:${pct}%; background:${env.color}"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="recordExpense('${env.id}', '${escapeAttr(env.name)}', ${remaining})" class="py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+                ${escapeHtml(t('spendBtn'))}
+              </button>
+              <button onclick="topUpEnvelope('${env.id}', ${remaining})" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold text-xs transition">
+                ${escapeHtml(t('topUpBtn'))}
+              </button>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      document.getElementById('expensesCount').textContent = `${state.expenses.length} ${t('opsUnit')}`;
+      const expContainer = document.getElementById('expensesList');
+      if (state.expenses.length === 0) {
+        expContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">${escapeHtml(t('emptyExpenses'))}</p>`;
+      } else {
+        const locale = currentLang === 'fr' ? 'fr-FR' : currentLang === 'en' ? 'en-US' : 'ar-MA';
+        expContainer.innerHTML = state.expenses.map(exp => {
+          const dateStr = new Date(exp.spent_at).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' });
+          return `
+            <div class="flex items-center justify-between gap-3 bg-slate-950 border border-slate-800/90 rounded-xl px-4 py-3">
+              <div>
+                <div class="text-sm font-bold text-slate-200">${escapeHtml(exp.envelope_name)} ${exp.note ? '• <span class="text-slate-400 font-normal">' + escapeHtml(exp.note) + '</span>' : ''}</div>
+                <div class="text-[11px] text-slate-500">${dateStr}</div>
+              </div>
+              <div class="text-sm font-extrabold text-rose-400">-${formatDH(exp.amount)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const ctxAlloc = document.getElementById('allocationChart').getContext('2d');
+      const ctxSpend = document.getElementById('spendingChart').getContext('2d');
+
+      if (allocationChartInstance) allocationChartInstance.destroy();
+      if (spendingChartInstance) spendingChartInstance.destroy();
+
+      const labels = state.envelopes.map(e => e.name);
+      const remainingData = state.envelopes.map(e => Number(e.allocated_amount || 0));
+      const colors = state.envelopes.map(e => e.color || '#10b981');
+      const spentData = state.envelopes.map(e =>
+        state.expenses.filter(x => x.envelope_id === e.id).reduce((s, x) => s + Number(x.amount || 0), 0)
+      );
+
+      allocationChartInstance = new Chart(ctxAlloc, {
+        type: 'doughnut',
+        data: {
+          labels: labels.length ? labels : [t('chartNoData')],
+          datasets: [{
+            data: remainingData.length ? remainingData : [1],
+            backgroundColor: colors.length ? colors : ['#1e293b'],
+            borderColor: '#0f172a',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', font: { family: 'Cairo' } } }
+          }
+        }
+      });
+
+      spendingChartInstance = new Chart(ctxSpend, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: t('chartRemSeries'), data: remainingData, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: t('chartSpentSeries'), data: spentData, backgroundColor: '#f43f5e', borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: '#94a3b8', font: { family: 'Cairo' } }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+          },
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { family: 'Cairo' } } }
+          }
+        }
+      });
+    }
+
+    async function updateTotalBalance() {
+      const val = Number(document.getElementById('totalBalanceInput').value || 0);
+      await supabaseClient.from('wallet_state').upsert({
+        id: 'main',
+        total_balance: val,
+        updated_at: new Date().toISOString()
+      });
+      await refreshAllData();
+    }
+
+    async function addMoneyToTotal() {
+      const raw = prompt(t('promptAddTotal'));
+      const addVal = Number(raw);
+      if (!raw || isNaN(addVal) || addVal <= 0) return;
+      const nextTotal = state.totalBalance + addVal;
+      await supabaseClient.from('wallet_state').upsert({
+        id: 'main',
+        total_balance: nextTotal,
+        updated_at: new Date().toISOString()
+      });
+      await refreshAllData();
+    }
+
+    async function createEnvelope() {
+      const icon = document.getElementById('newEnvIcon').value;
+      const name = document.getElementById('newEnvName').value.trim();
+      const amount = Number(document.getElementById('newEnvAmount').value || 0);
+      const color = document.getElementById('newEnvColor').value;
+
+      if (!name) {
+        alert(t('alertEnterEnvName'));
+        return;
+      }
+
+      await supabaseClient.from('envelopes').insert({
+        id: 'env_' + Date.now(),
+        name,
+        icon,
+        color,
+        allocated_amount: amount
+      });
+
+      document.getElementById('newEnvName').value = '';
+      document.getElementById('newEnvAmount').value = '';
+      await refreshAllData();
+    }
+
+    async function seedDefaultEnvelopes() {
+      const list = I18N[currentLang].defaults || I18N.darija.defaults;
+      const defaults = list.map((item, idx) => ({
+        id: 'env_' + (Date.now() + idx + 1),
+        name: item.name,
+        icon: item.icon,
+        color: item.color,
+        allocated_amount: 0
+      }));
+      await supabaseClient.from('envelopes').insert(defaults);
+      await refreshAllData();
+    }
+
+    async function recordExpense(envId, envName, currentRemaining) {
+      const raw = prompt(t('promptSpendAmount').replace('{name}', envName));
+      const amount = Number(raw);
+      if (!raw || isNaN(amount) || amount <= 0) return;
+
+      const note = prompt(t('promptSpendNote')) || '';
+      const nextRemaining = Math.max(0, currentRemaining - amount);
+      const nextTotal = Math.max(0, state.totalBalance - amount);
+
+      await Promise.all([
+        supabaseClient.from('envelopes').update({ allocated_amount: nextRemaining }).eq('id', envId),
+        supabaseClient.from('wallet_state').upsert({ id: 'main', total_balance: nextTotal, updated_at: new Date().toISOString() }),
+        supabaseClient.from('expenses').insert({
+          id: 'exp_' + Date.now(),
+          envelope_id: envId,
+          envelope_name: envName,
+          amount,
+          note
+        })
+      ]);
+
+      await refreshAllData();
+    }
+
+    async function topUpEnvelope(envId, currentRemaining) {
+      const raw = prompt(t('promptTopUp'));
+      const add = Number(raw);
+      if (!raw || isNaN(add) || add <= 0) return;
+
+      await supabaseClient.from('envelopes').update({
+        allocated_amount: currentRemaining + add
+      }).eq('id', envId);
+
+      await refreshAllData();
+    }
+
+    async function deleteEnvelope(envId) {
+      if (!confirm(t('confirmDeleteEnv'))) return;
+      await supabaseClient.from('envelopes').delete().eq('id', envId);
+      await refreshAllData();
+    }
+
+    function exportCSV() {
+      const rows = [['Date', 'Envelope', 'Amount (DH)', 'Note']];
+      state.expenses.forEach(e => {
+        rows.push([new Date(e.spent_at).toLocaleString('fr-MA'), e.envelope_name, e.amount, e.note || '']);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'mizani_report.csv';
+      link.click();
+    }
+
+    function formatDH(num) {
+      return Number(num || 0).toLocaleString('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' DH';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/'/g, "\\'");
+    }
+  </script>
+</body>
+</html>
