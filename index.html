@@ -69,52 +69,87 @@
 
   <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
 
-    <!-- شاشة تسجيل الدخول المباشر (الإيميل والباسورد فقط) -->
+    <!-- قسم المصادقة: تسجيل الدخول أو إنشاء حساب جديد في واجهة مستقلة -->
     <section id="authSection" class="max-w-lg mx-auto mt-6 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 md:p-8 shadow-2xl space-y-5">
-      <div class="text-center space-y-1">
-        <h2 class="text-2xl font-extrabold text-white" data-i18n="welcomeTitle">مرحباً بك في مِيزاني</h2>
-        <p class="text-xs md:text-sm text-slate-400" data-i18n="welcomeSub">دخل غير بالإيميل والباسورد ديالك باش تخدم بحسابك</p>
+
+      <!-- 1) واجهة تسجيل الدخول فقط (إيميل + باسورد) -->
+      <div id="loginView" class="space-y-4">
+        <div class="text-center space-y-1">
+          <h2 class="text-2xl font-extrabold text-white" data-i18n="welcomeTitle">مرحباً بك في مِيزاني</h2>
+          <p class="text-xs md:text-sm text-slate-400">دخل بالبريد الإلكتروني وكلمة السر ديالك</p>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="emailLabel">البريد الإلكتروني (Email)</label>
+            <input id="loginEmail" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="passLabel">كلمة السر (Password)</label>
+            <input id="loginPassword" type="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+          </div>
+        </div>
+
+        <button id="btnSignIn" onclick="handleSignIn()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
+          تسجيل الدخول
+        </button>
+
+        <div class="text-center pt-2 border-t border-slate-800/80">
+          <span class="text-xs text-slate-400">ما عندكش حساب؟</span>
+          <button type="button" onclick="switchAuthMode('register')" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline mr-1">
+            إنشاء حساب جديد
+          </button>
+        </div>
       </div>
 
-      <div class="space-y-3">
+      <!-- 2) واجهة إنشاء حساب جديد (الاسم، النسب، العمر، الإيميل، كلمة السر) -->
+      <div id="registerView" class="hidden space-y-4">
+        <div class="text-center space-y-1">
+          <h2 class="text-2xl font-extrabold text-white">إنشاء حساب جديد</h2>
+          <p class="text-xs md:text-sm text-slate-400">عمر معلوماتك باش يتصاوب حسابك ويدخلك مباشرة</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">الاسم الشخصي (Prénom)</label>
+            <input id="regFirstName" type="text" placeholder="مثال: ياسين" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">النسب / اللقب (Nom)</label>
+            <input id="regLastName" type="text" placeholder="مثال: العلمي" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">العمر (Âge)</label>
+          <input id="regAge" type="number" min="10" max="120" placeholder="مثال: 24" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+        </div>
+
         <div>
           <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="emailLabel">البريد الإلكتروني (Email)</label>
-          <input id="emailInput" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+          <input id="regEmail" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
         </div>
 
         <div>
           <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="passLabel">كلمة السر (Password)</label>
-          <input id="passwordInput" type="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+          <input id="regPassword" type="password" placeholder="على الأقل 6 أحرف" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
         </div>
 
-        <!-- إعدادات متقدمة اختيارية (مخبية افتراضياً) -->
-        <details class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3">
-          <summary class="text-xs font-semibold text-slate-400 cursor-pointer select-none">
-            إعدادات الربط المتقدمة (اختياري)
-          </summary>
-          <div class="space-y-2.5 mt-3 pt-2.5 border-t border-slate-800/70">
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Project URL</label>
-              <input id="sbUrlInput" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-emerald-500" dir="ltr" />
-            </div>
-            <div>
-              <label class="block text-[11px] text-slate-400 mb-1">Publishable Key</label>
-              <input id="sbKeyInput" type="text" placeholder="sb_publishable_..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" dir="ltr" />
-            </div>
-          </div>
-        </details>
+        <button id="btnSignUp" onclick="handleSignUp()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
+          إنشاء الحساب والدخول
+        </button>
+
+        <div class="text-center pt-2 border-t border-slate-800/80">
+          <span class="text-xs text-slate-400">عندك حساب ديجا؟</span>
+          <button type="button" onclick="switchAuthMode('login')" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline mr-1">
+            تسجيل الدخول
+          </button>
+        </div>
       </div>
 
       <div id="authFeedback" class="hidden rounded-xl p-3 text-xs font-semibold"></div>
-
-      <div class="grid grid-cols-2 gap-3 pt-1">
-        <button id="btnSignIn" onclick="handleAuth('signin')" data-i18n="signInBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20">
-          تسجيل الدخول
-        </button>
-        <button id="btnSignUp" onclick="handleAuth('signup')" data-i18n="signUpBtn" class="w-full py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-sm transition">
-          إنشاء حساب جديد
-        </button>
-      </div>
     </section>
     <!-- لوحة التحكم الرئيسية للتطبيق -->
     <section id="dashboardSection" class="hidden space-y-6">
@@ -574,33 +609,32 @@
     const DEFAULT_SB_URL = 'https://pytjlficqpcuhflciwce.supabase.co';
     const DEFAULT_SB_KEY = 'sb_publishable_J_c16PS1IB_XcFsIxVm8rg_comToQGD';
 
-    function getActiveConfig() {
-      const urlEl = document.getElementById('sbUrlInput');
-      const keyEl = document.getElementById('sbKeyInput');
-      const url = (urlEl && urlEl.value.trim()) || localStorage.getItem('mizani_sb_url') || DEFAULT_SB_URL;
-      const key = (keyEl && keyEl.value.trim()) || localStorage.getItem('mizani_sb_key') || DEFAULT_SB_KEY;
-      return { url, key };
+    let currentProfile = null;
+
+    function getClient() {
+      if (!DEFAULT_SB_URL || !DEFAULT_SB_KEY || DEFAULT_SB_KEY.includes('sb_publishable_J_c16PS1IB_XcFsIxVm8rg_comToQGD')) {
+        return null;
+      }
+      if (!supabaseClient) {
+        supabaseClient = window.supabase.createClient(DEFAULT_SB_URL, DEFAULT_SB_KEY);
+      }
+      return supabaseClient;
     }
 
-    window.addEventListener('DOMContentLoaded', async () => {
-      applyTranslations();
+    function switchAuthMode(mode) {
+      const loginView = document.getElementById('loginView');
+      const registerView = document.getElementById('registerView');
+      const feedback = document.getElementById('authFeedback');
+      feedback.classList.add('hidden');
 
-      const { url, key } = getActiveConfig();
-      const urlEl = document.getElementById('sbUrlInput');
-      const keyEl = document.getElementById('sbKeyInput');
-      if (urlEl) urlEl.value = url;
-      if (keyEl) keyEl.value = key;
-
-      if (url && key && !key.includes('حط_هنا_المفتاح')) {
-        supabaseClient = window.supabase.createClient(url, key);
-        const { data } = await supabaseClient.auth.getSession();
-        if (data?.session?.user) {
-          currentUser = data.session.user;
-          enterDashboard();
-          await refreshAllData();
-        }
+      if (mode === 'register') {
+        loginView.classList.add('hidden');
+        registerView.classList.remove('hidden');
+      } else {
+        registerView.classList.add('hidden');
+        loginView.classList.remove('hidden');
       }
-    });
+    }
 
     function showAuthMessage(text, isError = true) {
       const box = document.getElementById('authFeedback');
@@ -613,13 +647,43 @@
       box.textContent = text;
     }
 
-    async function handleAuth(type) {
-      const { url, key } = getActiveConfig();
-      const email = document.getElementById('emailInput').value.trim();
-      const password = document.getElementById('passwordInput').value;
+    async function loadUserProfile(userId) {
+      const client = getClient();
+      if (!client || !userId) return null;
+      const { data } = await client
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+      currentProfile = data || null;
+      return currentProfile;
+    }
 
-      if (!url || !key || key.includes('حط_هنا_المفتاح')) {
-        showAuthMessage('خاصك تحط Publishable Key صحيح فـ DEFAULT_SB_KEY.');
+    window.addEventListener('DOMContentLoaded', async () => {
+      applyTranslations();
+
+      const client = getClient();
+      if (!client) {
+        showAuthMessage('إعدادات Supabase غير مضبوطة في الكود.');
+        return;
+      }
+
+      const { data } = await client.auth.getSession();
+      if (data?.session?.user) {
+        currentUser = data.session.user;
+        await loadUserProfile(currentUser.id);
+        enterDashboard();
+        await refreshAllData();
+      }
+    });
+
+    async function handleSignIn() {
+      const client = getClient();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      if (!client) {
+        showAuthMessage('إعدادات Supabase غير مضبوطة في الكود.');
         return;
       }
       if (!email || !password) {
@@ -627,27 +691,88 @@
         return;
       }
 
-      localStorage.setItem('mizani_sb_url', url);
-      localStorage.setItem('mizani_sb_key', key);
-      supabaseClient = window.supabase.createClient(url, key);
+      showAuthMessage('جاري تسجيل الدخول...', false);
 
-      showAuthMessage('...', false);
-
-      const response = type === 'signup'
-        ? await supabaseClient.auth.signUp({ email, password })
-        : await supabaseClient.auth.signInWithPassword({ email, password });
-
-      if (response.error) {
-        showAuthMessage(response.error.message);
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) {
+        showAuthMessage(error.message);
         return;
       }
 
-      if (response.data?.session && response.data?.user) {
-        currentUser = response.data.user;
+      currentUser = data.user;
+      await loadUserProfile(currentUser.id);
+      enterDashboard();
+      await refreshAllData();
+    }
+
+    async function handleSignUp() {
+      const client = getClient();
+      const firstName = document.getElementById('regFirstName').value.trim();
+      const lastName = document.getElementById('regLastName').value.trim();
+      const ageRaw = document.getElementById('regAge').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const age = ageRaw ? Number(ageRaw) : null;
+
+      if (!client) {
+        showAuthMessage('إعدادات Supabase غير مضبوطة في الكود.');
+        return;
+      }
+      if (!firstName || !lastName || !age || !email || !password) {
+        showAuthMessage('عمر جميع الخانات: الاسم، النسب، العمر، البريد الإلكتروني، وكلمة السر.');
+        return;
+      }
+      if (Number.isNaN(age) || age < 10 || age > 120) {
+        showAuthMessage('دخل عمراً صحيحاً بين 10 و 120.');
+        return;
+      }
+
+      showAuthMessage('جاري إنشاء الحساب...', false);
+
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            first_name: firstName,
+            last_name: lastName,
+            age: age
+          }
+        }
+      });
+
+      if (error) {
+        showAuthMessage(error.message);
+        return;
+      }
+
+      const user = data?.user;
+      const session = data?.session;
+
+      // إذا كانت الجلسة مفتوحة مباشرة، نحفظ البروفيل فالداتابيز وندخل المستخدم ديريكت
+      if (user && session) {
+        currentUser = user;
+        const { error: profileError } = await client.from('profiles').upsert({
+          id: user.id,
+          email: email,
+          first_name: firstName,
+          last_name: lastName,
+          age: age
+        });
+
+        if (profileError) {
+          showAuthMessage('الحساب تصاوب ولكن وقع مشكل فحفظ معلومات البروفيل: ' + profileError.message);
+          return;
+        }
+
+        currentProfile = { id: user.id, email, first_name: firstName, last_name: lastName, age };
         enterDashboard();
         await refreshAllData();
       } else {
-        showAuthMessage('تحقق من الإيميل ديالك لتأكيد الحساب، ومن بعد اضغط على تسجيل الدخول.', false);
+        // إذا كان تأكيد الإيميل مفعلاً في Supabase، نعلم المستخدم يأكد الإيميل ثم يسجل الدخول
+        showAuthMessage('تم إنشاء الحساب! تحقق من بريدك الإلكتروني لتأكيد الحساب، ثم انتقل إلى تسجيل الدخول.', false);
+        switchAuthMode('login');
+        document.getElementById('loginEmail').value = email;
       }
     }
 
@@ -656,7 +781,10 @@
       document.getElementById('dashboardSection').classList.remove('hidden');
       document.getElementById('headerActions').classList.remove('hidden');
       const badge = document.getElementById('connectionBadge');
-      badge.textContent = t('connectedPrefix') + (currentUser?.email || '');
+      const fullName = currentProfile
+        ? `${currentProfile.first_name} ${currentProfile.last_name}`.trim()
+        : (currentUser?.email || '');
+      badge.textContent = t('connectedPrefix') + fullName;
       badge.classList.replace('text-slate-400', 'text-emerald-400');
     }
 
