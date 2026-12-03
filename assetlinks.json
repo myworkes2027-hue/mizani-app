@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.myworkes2027.mizani",
+        "sha256_cert_fingerprints": ["0C:F4:EF:AF:7D:7D:34:5E:59:D8:C2:C7:38:F3:F1:3E:E0:B9:FD:D3:B0:F5:6F:9D:08:A8:38:8A:9B:FE:49:EC"]
+      }
+    }]
