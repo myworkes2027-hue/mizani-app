@@ -607,12 +607,12 @@
 
     // مضبوط تلقائياً باش المستخدم يدخل غير بالإيميل والباسورد
     const DEFAULT_SB_URL = 'https://pytjlficqpcuhflciwce.supabase.co';
-    const DEFAULT_SB_KEY = 'sb_publishable_J_c16PS1IB_XcFsIxVm8rg_comToQGD';
+    const DEFAULT_SB_KEY = 'sb_publishable_J_c16PS1IB_XcFslxVm8rg_comToQGD';
 
     let currentProfile = null;
 
-    function getClient() {
-      if (!DEFAULT_SB_URL || !DEFAULT_SB_KEY || DEFAULT_SB_KEY.includes('sb_publishable_J_c16PS1IB_XcFsIxVm8rg_comToQGD')) {
+function getClient() {
+      if (!DEFAULT_SB_URL || !DEFAULT_SB_KEY) {
         return null;
       }
       if (!supabaseClient) {
