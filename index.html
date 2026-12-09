@@ -19,15 +19,14 @@
       overflow-x: hidden;
     }
 
-    /* خلفية متحركة أنيقة وهادئة من وراء الواجهة */
     .ambient-bg {
       position: fixed;
       inset: 0;
       z-index: -1;
       overflow: hidden;
-      background: radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.11), transparent 45%),
-                  radial-gradient(circle at 85% 20%, rgba(14, 165, 233, 0.10), transparent 45%),
-                  radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.08), transparent 50%),
+      background: radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.12), transparent 45%),
+                  radial-gradient(circle at 85% 20%, rgba(14, 165, 233, 0.11), transparent 45%),
+                  radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.09), transparent 50%),
                   #020617;
     }
 
@@ -75,9 +74,59 @@
       100% { transform: translate(22px, -20px) scale(0.96); }
     }
 
+    @keyframes modalPop {
+      0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .floating-card-anim {
+      animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #0f172a; }
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+
+    /* تنسيق خاص بطباعة PDF لتظهر الورقة أنيقة ومنظمة */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .ambient-bg,
+      header,
+      #mizani-toast-container,
+      #mizani-profile-modal,
+      #mizani-dialog-modal,
+      #mizani-month-modal,
+      #printReportModal .no-print {
+        display: none !important;
+      }
+      #printReportModal {
+        position: static !important;
+        inset: auto !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      #printReportCard {
+        box-shadow: none !important;
+        border: none !important;
+        background: #ffffff !important;
+        color: #0f172a !important;
+        max-width: 100% !important;
+        padding: 0 !important;
+      }
+      #printReportCard table,
+      #printReportCard th,
+      #printReportCard td {
+        border-color: #cbd5e1 !important;
+        color: #0f172a !important;
+      }
+      #printReportCard thead tr {
+        background-color: #f1f5f9 !important;
+      }
+    }
   </style>
   <link rel="manifest" href="./manifest.json" />
   <script>
@@ -99,9 +148,162 @@
   <!-- إشعارات Toast داخلية -->
   <div id="mizani-toast-container" class="fixed top-4 left-4 right-4 sm:left-auto sm:right-5 sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- نافذة حوار داخلية (تأكيد / إدخال قيمة) -->
+  <!-- استيراد نسخة احتياطية JSON مخفي -->
+  <input id="backupFileInput" type="file" accept="application/json,.json" class="hidden" onchange="handleImportBackup(event)" />
+
+  <!-- نافذة معاينة وطباعة تقرير PDF الأنيق -->
+  <div id="printReportModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-xs p-4 overflow-y-auto" onclick="handleBackdropClick(event, 'printReportModal', closePrintReportModal)">
+    <div id="printReportCard" class="floating-card-anim w-full max-w-3xl rounded-3xl border border-slate-700 bg-slate-900 p-6 sm:p-8 text-slate-100 shadow-2xl space-y-6 my-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h3 id="printTitleText" class="text-xl font-extrabold text-white">تقرير الميزانية والمصاريف • MIZANI</h3>
+          <p id="printMetaText" class="text-xs text-slate-400 mt-1"></p>
+        </div>
+        <div class="flex items-center gap-2 no-print">
+          <button type="button" onclick="window.print()" data-i18n="printNowBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-extrabold transition cursor-pointer">
+            🖨️ طباعة / حفظ PDF
+          </button>
+          <button type="button" onclick="closePrintReportModal()" class="h-9 w-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center transition cursor-pointer">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- ملخص سريع في التقرير -->
+      <div id="printSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+
+      <!-- جدول الخانات -->
+      <div class="space-y-2">
+        <h4 id="printEnvHeading" class="text-sm font-extrabold text-emerald-300">خانات الميزانية</h4>
+        <div class="overflow-x-auto rounded-2xl border border-slate-800">
+          <table class="w-full text-start border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950/90 text-slate-300 border-b border-slate-800">
+                <th id="thEnvName" class="py-2.5 px-3 text-start font-bold">الخانة</th>
+                <th id="thEnvRem" class="py-2.5 px-3 text-start font-bold">المتبقي</th>
+                <th id="thEnvSpent" class="py-2.5 px-3 text-start font-bold">المصروف</th>
+              </tr>
+            </thead>
+            <tbody id="printEnvelopesBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- جدول سجل المصاريف -->
+      <div class="space-y-2">
+        <h4 id="printExpHeading" class="text-sm font-extrabold text-sky-300">سجل المصاريف</h4>
+        <div class="overflow-x-auto rounded-2xl border border-slate-800">
+          <table class="w-full text-start border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-950/90 text-slate-300 border-b border-slate-800">
+                <th id="thExpEnv" class="py-2.5 px-3 text-start font-bold">الخانة</th>
+                <th id="thExpNote" class="py-2.5 px-3 text-start font-bold">الملاحظة</th>
+                <th id="thExpDate" class="py-2.5 px-3 text-start font-bold">التاريخ</th>
+                <th id="thExpAmt" class="py-2.5 px-3 text-start font-bold">المبلغ</th>
+              </tr>
+            </thead>
+            <tbody id="printExpensesBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة عائمة لتفاصيل شهر محدد -->
+  <div id="mizani-month-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4" onclick="handleBackdropClick(event, 'mizani-month-modal', closeMonthModal)">
+    <div class="floating-card-anim w-full max-w-lg rounded-3xl border border-sky-500/30 bg-slate-900/95 p-6 text-slate-100 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-2xl bg-sky-500/15 border border-sky-500/30 text-sky-300 flex items-center justify-center text-base">📅</span>
+          <div>
+            <h3 id="monthModalTitle" class="text-base font-extrabold text-white">تفاصيل الشهر</h3>
+            <p id="monthModalSub" class="text-[11px] text-slate-400">ملخص المصاريف في هذا الشهر</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeMonthModal()" class="h-8 w-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center transition cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
+          <span class="text-[11px] text-slate-400" data-i18n="monthSpentLabel">مجموع مصاريف الشهر</span>
+          <div id="monthModalTotal" class="text-lg font-extrabold text-rose-400 mt-0.5">0.00 DH</div>
+        </div>
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5">
+          <span class="text-[11px] text-slate-400" data-i18n="monthOpsLabel">عدد العمليات</span>
+          <div id="monthModalCount" class="text-lg font-extrabold text-emerald-400 mt-0.5">0</div>
+        </div>
+      </div>
+
+      <div id="monthModalList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- نافذة عائمة لتعديل الملف الشخصي وصورة البروفايل -->
+  <div id="mizani-profile-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4" onclick="handleBackdropClick(event, 'mizani-profile-modal', closeProfileModal)">
+    <div class="floating-card-anim w-full max-w-md rounded-3xl border border-emerald-500/30 bg-slate-900/95 p-6 text-slate-100 shadow-2xl shadow-emerald-950/50 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3.5">
+        <div>
+          <h3 class="text-base font-extrabold text-white" data-i18n="profileModalTitle">الملف الشخصي</h3>
+          <p class="text-[11px] text-slate-400" data-i18n="profileModalSub">عدل معلوماتك وصورة البروفايل من الألبوم</p>
+        </div>
+        <button type="button" onclick="closeProfileModal()" class="h-8 w-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold flex items-center justify-center transition cursor-pointer" aria-label="Close">
+          ✕
+        </button>
+      </div>
+
+      <div class="flex flex-col items-center gap-3">
+        <div class="relative group">
+          <div id="modalAvatarBox" class="w-24 h-24 rounded-3xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-3xl shadow-xl shadow-emerald-500/20 overflow-hidden border-2 border-emerald-400/50">
+            م
+          </div>
+          <label for="profilePhotoInput" class="absolute -bottom-1.5 -left-1.5 px-2.5 py-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold shadow-lg transition cursor-pointer" data-i18n="albumTag">
+            📷 ألبوم
+          </label>
+          <input id="profilePhotoInput" type="file" accept="image/*" class="hidden" onchange="handleProfilePhotoSelected(event)" />
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="document.getElementById('profilePhotoInput').click()" data-i18n="pickPhotoBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-emerald-300 transition cursor-pointer">
+            اختيار صورة من الألبوم
+          </button>
+          <button type="button" onclick="removeProfilePhoto()" data-i18n="removePhotoBtn" class="px-3 py-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">
+            إزالة الصورة
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="firstNameLabel">الاسم (Prénom)</label>
+            <input id="editFirstName" type="text" data-i18n-placeholder="firstNamePlaceholder" placeholder="مثال: أحمد" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="lastNameLabel">الكنية / النسب (Nom)</label>
+            <input id="editLastName" type="text" data-i18n-placeholder="lastNamePlaceholder" placeholder="مثال: العلمي" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="ageLabel">العمر (Âge)</label>
+          <input id="editAge" type="number" min="10" max="120" data-i18n-placeholder="agePlaceholder" placeholder="مثال: 24" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeProfileModal()" data-i18n="cancelBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm font-semibold text-slate-200 transition cursor-pointer">
+          إلغاء
+        </button>
+        <button type="button" onclick="saveProfileChanges()" data-i18n="saveChangesBtn" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs sm:text-sm font-extrabold shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+          حفظ التعديلات
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة حوار داخلية -->
   <div id="mizani-dialog-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-    <div class="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/95 p-5 text-slate-100 shadow-2xl space-y-4">
+    <div class="floating-card-anim w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/95 p-5 text-slate-100 shadow-2xl space-y-4">
       <div class="flex items-start gap-3">
         <div class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 font-extrabold text-sm">م</div>
         <div class="flex-1 min-w-0">
@@ -116,10 +318,10 @@
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-1">
-        <button id="mizani-dialog-cancel" type="button" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-700 transition cursor-pointer">
+        <button id="mizani-dialog-cancel" type="button" data-i18n="cancelBtn" class="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200 hover:bg-slate-700 transition cursor-pointer">
           إلغاء
         </button>
-        <button id="mizani-dialog-ok" type="button" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 transition cursor-pointer">
+        <button id="mizani-dialog-ok" type="button" data-i18n="confirmBtn" class="rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 transition cursor-pointer">
           تأكيد
         </button>
       </div>
@@ -130,16 +332,24 @@
   <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md">
     <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shadow-emerald-500/20">
+        <button
+          id="headerAvatarBtn"
+          type="button"
+          onclick="openProfileModal()"
+          data-i18n-title="profileModalTitle"
+          title="الملف الشخصي"
+          class="relative w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-slate-950 font-extrabold text-xl shadow-lg shadow-emerald-500/20 overflow-hidden border border-emerald-400/40 hover:scale-105 transition cursor-pointer shrink-0"
+        >
           م
-        </div>
+        </button>
+
         <div>
-          <h1 class="text-lg md:text-xl font-extrabold tracking-tight text-white">ميزانيتي <span class="text-emerald-400 text-xs font-bold">MIZANI</span></h1>
-          <p id="connectionBadge" class="text-xs text-emerald-300/90 font-semibold">غير متصل</p>
+          <h1 class="text-lg md:text-xl font-extrabold tracking-tight text-white"><span data-i18n="brandName">ميزانيتي</span> <span class="text-emerald-400 text-xs font-bold">MIZANI</span></h1>
+          <p id="connectionBadge" class="text-xs text-emerald-300/90 font-semibold" data-i18n="disconnected">غير متصل</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <select id="langSelect" onchange="changeLanguage(this.value)" aria-label="Language" class="bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-emerald-300 focus:outline-none focus:border-emerald-500 cursor-pointer">
           <option value="darija">🇲🇦 الدارجة</option>
           <option value="ar">🇸🇦 العربية</option>
@@ -147,12 +357,24 @@
           <option value="en">🇬🇧 English</option>
         </select>
 
-        <div id="headerActions" class="hidden flex items-center gap-2">
-          <button onclick="exportCSV()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer">
-            تصدير CSV
+        <div id="headerActions" class="hidden flex items-center gap-2 flex-wrap">
+          <button onclick="openProfileModal()" data-i18n="profileBtn" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-300 transition cursor-pointer">
+            بروفايلي
           </button>
-          <button onclick="handleSignOut()" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">
-            تسجيل الخروج
+          <button onclick="openPrintReportModal()" data-i18n="exportPdf" class="px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition cursor-pointer">
+            🖨️ PDF
+          </button>
+          <button onclick="exportBackupJSON()" data-i18n="backupBtn" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-sky-300 transition cursor-pointer">
+            نسخة JSON
+          </button>
+          <button onclick="document.getElementById('backupFileInput').click()" data-i18n="restoreBtn" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-300 transition cursor-pointer">
+            استرجاع
+          </button>
+          <button onclick="exportCSV()" data-i18n="exportCsv" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 transition cursor-pointer">
+            CSV
+          </button>
+          <button onclick="handleSignOut()" data-i18n="signOut" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-semibold text-rose-300 transition cursor-pointer">
+            خروج
           </button>
         </div>
       </div>
@@ -167,29 +389,29 @@
       <!-- 1) تسجيل الدخول -->
       <div id="loginView" class="space-y-4">
         <div class="text-center space-y-1">
-          <h2 class="text-2xl font-extrabold text-white">مرحباً بك في ميزانيتي</h2>
-          <p class="text-xs md:text-sm text-slate-400">دخل بالبريد الإلكتروني وكلمة السر ديالك</p>
+          <h2 class="text-2xl font-extrabold text-white" data-i18n="welcomeTitle">مرحباً بك في ميزانيتي</h2>
+          <p class="text-xs md:text-sm text-slate-400" data-i18n="loginSub">دخل بالبريد الإلكتروني وكلمة السر ديالك</p>
         </div>
 
         <div class="space-y-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1">البريد الإلكتروني (Email)</label>
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="emailLabel">البريد الإلكتروني (Email)</label>
             <input id="loginEmail" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1">كلمة السر (Password)</label>
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="passLabel">كلمة السر (Password)</label>
             <input id="loginPassword" type="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
           </div>
         </div>
 
-        <button id="btnSignIn" onclick="handleSignIn()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 cursor-pointer">
+        <button id="btnSignIn" onclick="handleSignIn()" data-i18n="signInBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 cursor-pointer">
           تسجيل الدخول
         </button>
 
         <div class="text-center pt-2 border-t border-slate-800/80">
-          <span class="text-xs text-slate-400">ما عندكش حساب؟</span>
-          <button type="button" onclick="switchAuthMode('register')" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline mr-1 cursor-pointer">
+          <span class="text-xs text-slate-400" data-i18n="noAccountText">ما عندكش حساب؟</span>
+          <button type="button" onclick="switchAuthMode('register')" data-i18n="goRegisterBtn" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline mr-1 cursor-pointer">
             إنشاء حساب جديد
           </button>
         </div>
@@ -198,44 +420,44 @@
       <!-- 2) إنشاء حساب جديد -->
       <div id="registerView" class="hidden space-y-4">
         <div class="text-center space-y-1">
-          <h2 class="text-2xl font-extrabold text-white">إنشاء حساب جديد</h2>
-          <p class="text-xs md:text-sm text-slate-400">عمر معلوماتك باش يتصاوب حسابك الجديد بميزانية تبدأ من 0</p>
+          <h2 class="text-2xl font-extrabold text-white" data-i18n="registerTitle">إنشاء حساب جديد</h2>
+          <p class="text-xs md:text-sm text-slate-400" data-i18n="registerSub">عمر معلوماتك باش يتصاوب حسابك الجديد بميزانية تبدأ من 0</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1">الاسم الشخصي (Prénom)</label>
-            <input id="regFirstName" type="text" placeholder="مثال: أحمد" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="firstNameLabel">الاسم الشخصي (Prénom)</label>
+            <input id="regFirstName" type="text" data-i18n-placeholder="firstNamePlaceholder" placeholder="مثال: أحمد" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-400 mb-1">النسب / اللقب (Nom)</label>
-            <input id="regLastName" type="text" placeholder="مثال: العلمي" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+            <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="lastNameLabel">النسب / اللقب (Nom)</label>
+            <input id="regLastName" type="text" data-i18n-placeholder="lastNamePlaceholder" placeholder="مثال: العلمي" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1">العمر (Âge)</label>
-          <input id="regAge" type="number" min="10" max="120" placeholder="مثال: 24" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="ageLabel">العمر (Âge)</label>
+          <input id="regAge" type="number" min="10" max="120" data-i18n-placeholder="agePlaceholder" placeholder="مثال: 24" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1">البريد الإلكتروني (Email)</label>
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="emailLabel">البريد الإلكتروني (Email)</label>
           <input id="regEmail" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-400 mb-1">كلمة السر (Password)</label>
-          <input id="regPassword" type="password" placeholder="على الأقل 6 أحرف" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
+          <label class="block text-xs font-semibold text-slate-400 mb-1" data-i18n="passLabel">كلمة السر (Password)</label>
+          <input id="regPassword" type="password" data-i18n-placeholder="passMinPlaceholder" placeholder="على الأقل 6 أحرف" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" dir="ltr" />
         </div>
 
-        <button id="btnSignUp" onclick="handleSignUp()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 cursor-pointer">
+        <button id="btnSignUp" onclick="handleSignUp()" data-i18n="signUpBtn" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/20 cursor-pointer">
           إنشاء الحساب والدخول
         </button>
 
         <div class="text-center pt-2 border-t border-slate-800/80">
-          <span class="text-xs text-slate-400">عندك حساب ديجا؟</span>
-          <button type="button" onclick="switchAuthMode('login')" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline mr-1 cursor-pointer">
+          <span class="text-xs text-slate-400" data-i18n="haveAccountText">عندك حساب ديجا؟</span>
+          <button type="button" onclick="switchAuthMode('login')" data-i18n="goLoginBtn" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline mr-1 cursor-pointer">
             تسجيل الدخول
           </button>
         </div>
@@ -247,76 +469,92 @@
     <!-- لوحة التحكم الرئيسية -->
     <section id="dashboardSection" class="hidden space-y-6">
 
+      <!-- شريط الشهور الذكي -->
+      <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-sm">🗓️</span>
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-white" data-i18n="monthsBarTitle">أرشيف الشهور</h3>
+              <p class="text-[11px] text-slate-400" data-i18n="monthsBarSub">كليكي على شهر فيه بيانات باش تشوف مصاريفو؛ الشهور الخاوية مقفولة</p>
+            </div>
+          </div>
+          <span id="activeMonthsBadge" class="text-xs font-bold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-xl">0</span>
+        </div>
+
+        <div id="monthsStrip" class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-2"></div>
+      </div>
+
       <!-- بطاقات الملخص المالي -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-slate-900/85 backdrop-blur-md border border-emerald-500/30 rounded-2xl p-5">
-          <span class="text-xs text-slate-400 font-semibold">المبلغ الإجمالي (لو مومنت)</span>
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statTotalTitle">المبلغ الإجمالي</span>
           <div id="statTotalBalance" class="text-2xl font-extrabold text-emerald-400 mt-1">0.00 DH</div>
-          <p class="text-[11px] text-slate-500 mt-1">رأس المال اللي عندك حالياً</p>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statTotalSub">رأس المال الحالي</p>
         </div>
 
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5">
-          <span class="text-xs text-slate-400 font-semibold">مجموع الموزع فالخانات</span>
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statAllocTitle">مجموع الموزع فالخانات</span>
           <div id="statAllocated" class="text-2xl font-extrabold text-sky-400 mt-1">0.00 DH</div>
-          <p class="text-[11px] text-slate-500 mt-1">الباقي داخل الخانات دابا</p>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statAllocSub">الباقي داخل الخانات</p>
         </div>
 
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5">
-          <span class="text-xs text-slate-400 font-semibold">غير الموزع (الاحتياط)</span>
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statUnallocTitle">غير الموزع (الاحتياط)</span>
           <div id="statUnallocated" class="text-2xl font-extrabold text-amber-400 mt-1">0.00 DH</div>
-          <p class="text-[11px] text-slate-500 mt-1">فلوس مازال ما تفرقاتش</p>
+          <p class="text-[11px] text-slate-500 mt-1" data-i18n="statUnallocSub">مبلغ غير مقسم</p>
         </div>
 
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5">
-          <span class="text-xs text-slate-400 font-semibold">مجموع المصاريف المسجلة</span>
+          <span class="text-xs text-slate-400 font-semibold" data-i18n="statSpentTitle">مجموع المصاريف المسجلة</span>
           <div id="statTotalSpent" class="text-2xl font-extrabold text-rose-400 mt-1">0.00 DH</div>
-          <p class="text-[11px] text-slate-500 mt-1">كل ما تم خصمه من الخانات</p>
+          <p id="monthlyCompareText" class="text-[11px] text-slate-400 mt-1">هذا الشهر: 0.00 DH</p>
         </div>
       </div>
 
       <!-- تعديل المبلغ الإجمالي + زر تعبئة خانات جاهزة -->
       <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2">
-          <label class="text-sm font-bold text-slate-200">تحديث المبلغ الإجمالي:</label>
+          <label class="text-sm font-bold text-slate-200" data-i18n="updateTotalLabel">تحديث المبلغ الإجمالي:</label>
           <input id="totalBalanceInput" type="number" step="0.01" placeholder="0.00" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm w-40 text-white focus:outline-none focus:border-emerald-500" />
-          <button onclick="updateTotalBalance()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition cursor-pointer">
+          <button onclick="updateTotalBalance()" data-i18n="saveBalanceBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition cursor-pointer">
             حفظ المبلغ
           </button>
-          <button onclick="addMoneyToTotal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-semibold text-xs transition cursor-pointer">
+          <button onclick="addMoneyToTotal()" data-i18n="addMoneyBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-semibold text-xs transition cursor-pointer">
             + زيادة مبلغ جديد
           </button>
         </div>
 
-        <button onclick="seedDefaultEnvelopes()" class="px-4 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 font-semibold text-xs transition cursor-pointer">
-          ✨ إضافة خانات جاهزة (اللباس، الطوموبيل، الماكلة...)
+        <button onclick="seedDefaultEnvelopes()" data-i18n="seedEnvelopesBtn" class="px-4 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-indigo-300 font-semibold text-xs transition cursor-pointer">
+          ✨ إضافة خانات جاهزة
         </button>
       </div>
 
       <!-- إضافة خانة جديدة -->
       <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5 space-y-4">
-        <h3 class="text-base font-extrabold text-white">إضافة خانة جديدة لتقسيم الفلوس</h3>
+        <h3 class="text-base font-extrabold text-white" data-i18n="addEnvSectionTitle">إضافة خانة جديدة لتقسيم الفلوس</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <select id="newEnvIcon" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white">
-            <option value="👕">👕 اللباس</option>
-            <option value="🚗">🚗 الطوموبيل والوقود</option>
-            <option value="🛒">🛒 الماكلة والتقدية</option>
-            <option value="🧾">🧾 الفواتير والانترنت</option>
-            <option value="☕">☕ الخروج والقهوة</option>
-            <option value="💰">💰 الادخار</option>
-            <option value="🏥">🏥 الصحة والدواء</option>
-            <option value="📦">📦 خانة أخرى</option>
+            <option value="👕" data-i18n="optClothes">👕 اللباس</option>
+            <option value="🚗" data-i18n="optCar">🚗 الطوموبيل والوقود</option>
+            <option value="🛒" data-i18n="optFood">🛒 الماكلة والتقدية</option>
+            <option value="🧾" data-i18n="optBills">🧾 الفواتير والانترنت</option>
+            <option value="☕" data-i18n="optOuting">☕ الخروج والقهوة</option>
+            <option value="💰" data-i18n="optSavings">💰 الادخار</option>
+            <option value="🏥" data-i18n="optHealth">🏥 الصحة والدواء</option>
+            <option value="📦" data-i18n="optOther">📦 خانة أخرى</option>
           </select>
 
-          <input id="newEnvName" type="text" placeholder="اسم الخانة (مثلاً: الطوموبيل)" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          <input id="newEnvName" type="text" data-i18n-placeholder="envNamePlaceholder" placeholder="اسم الخانة" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
 
-          <input id="newEnvAmount" type="number" step="0.01" placeholder="المبلغ بالدرهم (DH)" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
+          <input id="newEnvAmount" type="number" step="0.01" data-i18n-placeholder="envAmountPlaceholder" placeholder="المبلغ بالدرهم (DH)" class="bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500" />
 
           <div class="flex items-center gap-2 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2">
-            <span class="text-xs text-slate-400">اللون:</span>
+            <span class="text-xs text-slate-400" data-i18n="colorLabel">اللون:</span>
             <input id="newEnvColor" type="color" value="#10b981" class="w-full h-7 bg-transparent cursor-pointer border-0" />
           </div>
 
-          <button onclick="createEnvelope()" class="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+          <button onclick="createEnvelope()" data-i18n="addEnvBtn" class="py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
             + إضافة الخانة
           </button>
         </div>
@@ -325,8 +563,8 @@
       <!-- شبكة الخانات -->
       <div class="space-y-3">
         <div class="flex items-center justify-between">
-          <h3 class="text-lg font-extrabold text-white">خانات الميزانية ديالك</h3>
-          <span id="envelopesCount" class="text-xs text-slate-400">0 خانات</span>
+          <h3 class="text-lg font-extrabold text-white" data-i18n="yourEnvelopesTitle">خانات الميزانية</h3>
+          <span id="envelopesCount" class="text-xs text-slate-400">0</span>
         </div>
         <div id="envelopesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </div>
@@ -334,26 +572,47 @@
       <!-- الرسوم البيانية -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5">
-          <h3 class="text-base font-extrabold text-white mb-4">توزيع الفلوس على الخانات</h3>
+          <h3 class="text-base font-extrabold text-white mb-4" data-i18n="chartAllocTitle">توزيع الفلوس على الخانات</h3>
           <div class="h-64 flex items-center justify-center">
             <canvas id="allocationChart"></canvas>
           </div>
         </div>
 
         <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5">
-          <h3 class="text-base font-extrabold text-white mb-4">مقارنة الرصيد المتبقي vs المصاريف لكل خانة</h3>
+          <h3 class="text-base font-extrabold text-white mb-4" data-i18n="chartSpendTitle">مقارنة الرصيد المتبقي vs المصاريف</h3>
           <div class="h-64 flex items-center justify-center">
             <canvas id="spendingChart"></canvas>
           </div>
         </div>
       </div>
 
-      <!-- سجل المصاريف -->
+      <!-- سجل المصاريف مع البحث والفلترة -->
       <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-2xl p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h3 class="text-base font-extrabold text-white">سجل المصاريف الأخيرة</h3>
-          <span id="expensesCount" class="text-xs text-slate-400">0 عملية</span>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <h3 class="text-base font-extrabold text-white" data-i18n="expensesLogTitle">سجل المصاريف الأخيرة</h3>
+            <span id="expensesCount" class="text-xs text-slate-400">0</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="expenseSearchInput"
+              type="text"
+              oninput="renderExpensesList()"
+              data-i18n-placeholder="searchExpensePlaceholder"
+              placeholder="بحث في الملاحظات أو الخانات..."
+              class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 w-44"
+            />
+            <select
+              id="expenseFilterEnvelope"
+              onchange="renderExpensesList()"
+              class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500"
+            >
+              <option value="ALL" data-i18n="allEnvelopesOption">كل الخانات</option>
+            </select>
+          </div>
         </div>
+
         <div id="expensesList" class="space-y-2 max-h-80 overflow-y-auto"></div>
       </div>
 
@@ -361,77 +620,224 @@
   </main>
 
   <script>
+    const I18N = {
+      darija: {
+        dir: 'rtl', lang: 'ar', brandName: 'ميزانيتي', disconnected: 'غير متصل', onlineSuffix: 'متصل الآن',
+        profileBtn: 'بروفايلي', exportPdf: '🖨️ PDF', backupBtn: 'نسخة JSON', restoreBtn: 'استرجاع', exportCsv: 'CSV', signOut: 'خروج',
+        printNowBtn: '🖨️ طباعة / حفظ PDF',
+        welcomeTitle: 'مرحباً بك في ميزانيتي', loginSub: 'دخل بالبريد الإلكتروني وكلمة السر ديالك',
+        emailLabel: 'البريد الإلكتروني (Email)', passLabel: 'كلمة السر (Password)', passMinPlaceholder: 'على الأقل 6 أحرف',
+        signInBtn: 'تسجيل الدخول', noAccountText: 'ما عندكش حساب؟', goRegisterBtn: 'إنشاء حساب جديد',
+        registerTitle: 'إنشاء حساب جديد', registerSub: 'عمر معلوماتك باش يتصاوب حسابك الجديد بميزانية تبدأ من 0',
+        firstNameLabel: 'الاسم الشخصي (Prénom)', firstNamePlaceholder: 'مثال: أحمد',
+        lastNameLabel: 'النسب / اللقب (Nom)', lastNamePlaceholder: 'مثال: العلمي',
+        ageLabel: 'العمر (Âge)', agePlaceholder: 'مثال: 24', signUpBtn: 'إنشاء الحساب والدخول',
+        haveAccountText: 'عندك حساب ديجا؟', goLoginBtn: 'تسجيل الدخول',
+        profileModalTitle: 'الملف الشخصي', profileModalSub: 'عدل معلوماتك وصورة البروفايل من الألبوم',
+        albumTag: '📷 ألبوم', pickPhotoBtn: 'اختيار صورة من الألبوم', removePhotoBtn: 'إزالة الصورة',
+        cancelBtn: 'إلغاء', confirmBtn: 'تأكيد', saveChangesBtn: 'حفظ التعديلات',
+        statTotalTitle: 'المبلغ الإجمالي', statTotalSub: 'رأس المال الحالي',
+        statAllocTitle: 'مجموع الموزع فالخانات', statAllocSub: 'الباقي داخل الخانات',
+        statUnallocTitle: 'غير الموزع (الاحتياط)', statUnallocSub: 'مبلغ غير مقسم',
+        statSpentTitle: 'مجموع المصاريف المسجلة',
+        updateTotalLabel: 'تحديث المبلغ الإجمالي:', saveBalanceBtn: 'حفظ المبلغ', addMoneyBtn: '+ زيادة مبلغ جديد',
+        seedEnvelopesBtn: '✨ إضافة خانات جاهزة', addEnvSectionTitle: 'إضافة خانة جديدة لتقسيم الفلوس',
+        optClothes: '👕 اللباس', optCar: '🚗 الطوموبيل والوقود', optFood: '🛒 الماكلة والتقدية',
+        optBills: '🧾 الفواتير والانترنت', optOuting: '☕ الخروج والقهوة', optSavings: '💰 الادخار',
+        optHealth: '🏥 الصحة والدواء', optOther: '📦 خانة أخرى',
+        envNamePlaceholder: 'اسم الخانة (مثلاً: الطوموبيل)', envAmountPlaceholder: 'المبلغ بالدرهم (DH)',
+        colorLabel: 'اللون:', addEnvBtn: '+ إضافة الخانة', yourEnvelopesTitle: 'خانات الميزانية',
+        envelopesUnit: 'خانات', emptyEnvelopes: 'مازال ما عندك حتى خانة. زيد خانة جديدة أو اضغط على خانات جاهزة.',
+        spentLabel: 'المصروف: ', deleteBtn: 'حذف', remainingLabel: 'الباقي فالخانة',
+        spendBtn: '- خصم مصروف', topUpBtn: '+ تعبئة الخانة',
+        chartAllocTitle: 'توزيع الفلوس على الخانات', chartSpendTitle: 'مقارنة الرصيد المتبقي vs المصاريف',
+        chartRemSeries: 'المتبقي (DH)', chartSpentSeries: 'المصروف (DH)',
+        expensesLogTitle: 'سجل المصاريف الأخيرة', opsUnit: 'عملية', emptyExpenses: 'ما كاين حتى مصروف مسجل.',
+        searchExpensePlaceholder: 'بحث في الملاحظات أو الخانات...', allEnvelopesOption: 'كل الخانات',
+        thisMonthLabel: 'هذا الشهر: ', prevMonthLabel: ' • الشهر اللي فات: ',
+        nearLimitAlert: 'تنبيه: استهلكتي 80% أو أكثر من خانة ', langChangedMsg: 'تم تغيير اللغة إلى الدارجة',
+        monthsBarTitle: 'أرشيف الشهور',
+        monthsBarSub: 'كليكي على شهر فيه بيانات باش تشوف مصاريفو؛ الشهور الخاوية مقفولة',
+        activeMonthsUnit: 'شهر نشط',
+        monthSpentLabel: 'مجموع مصاريف الشهر',
+        monthOpsLabel: 'عدد العمليات',
+        monthClosedAlert: 'هاد الشهر مازال ما فيه حتى مصروف باش يتفتح',
+        monthEndedNotify: 'كمل شهر {month} • مجموع مصاريفو: {total}',
+        monthNames: ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر']
+      },
+      ar: {
+        dir: 'rtl', lang: 'ar', brandName: 'ميزانيتي', disconnected: 'غير متصل', onlineSuffix: 'متصل الآن',
+        profileBtn: 'ملفي الشخصي', exportPdf: '🖨️ PDF', backupBtn: 'نسخة JSON', restoreBtn: 'استرجاع', exportCsv: 'CSV', signOut: 'خروج',
+        printNowBtn: '🖨️ طباعة / حفظ PDF',
+        welcomeTitle: 'مرحباً بك في ميزانيتي', loginSub: 'سجل الدخول بالبريد الإلكتروني وكلمة المرور',
+        emailLabel: 'البريد الإلكتروني', passLabel: 'كلمة المرور', passMinPlaceholder: '6 أحرف على الأقل',
+        signInBtn: 'تسجيل الدخول', noAccountText: 'ليس لديك حساب؟', goRegisterBtn: 'إنشاء حساب جديد',
+        registerTitle: 'إنشاء حساب جديد', registerSub: 'أدخل بياناتك لإنشاء حساب جديد يبدأ برصيد 0',
+        firstNameLabel: 'الاسم الشخصي', firstNamePlaceholder: 'مثال: أحمد',
+        lastNameLabel: 'اسم العائلة / اللقب', lastNamePlaceholder: 'مثال: العلمي',
+        ageLabel: 'العمر', agePlaceholder: 'مثال: 24', signUpBtn: 'إنشاء الحساب والدخول',
+        haveAccountText: 'لديك حساب بالفعل؟', goLoginBtn: 'تسجيل الدخول',
+        profileModalTitle: 'الملف الشخصي', profileModalSub: 'عدّل بياناتك وصورة الملف الشخصي من الألبوم',
+        albumTag: '📷 ألبوم', pickPhotoBtn: 'اختيار صورة من الألبوم', removePhotoBtn: 'إزالة الصورة',
+        cancelBtn: 'إلغاء', confirmBtn: 'تأكيد', saveChangesBtn: 'حفظ التعديلات',
+        statTotalTitle: 'المبلغ الإجمالي', statTotalSub: 'رأس المال الحالي',
+        statAllocTitle: 'إجمالي الموزع في الخانات', statAllocSub: 'المتبقي داخل الخانات',
+        statUnallocTitle: 'غير الموزع (الاحتياطي)', statUnallocSub: 'مبلغ غير مقسم',
+        statSpentTitle: 'إجمالي المصروفات المسجلة',
+        updateTotalLabel: 'تحديث الرصيد الإجمالي:', saveBalanceBtn: 'حفظ الرصيد', addMoneyBtn: '+ إضافة مبلغ جديد',
+        seedEnvelopesBtn: '✨ إضافة خانات جاهزة', addEnvSectionTitle: 'إضافة خانة جديدة لتقسيم الميزانية',
+        optClothes: '👕 الملابس', optCar: '🚗 السيارة والوقود', optFood: '🛒 الطعام والمشتريات',
+        optBills: '🧾 الفواتير والإنترنت', optOuting: '☕ الترفيه والمقاهي', optSavings: '💰 الادخار',
+        optHealth: '🏥 الصحة والدواء', optOther: '📦 خانة أخرى',
+        envNamePlaceholder: 'اسم الخانة (مثال: السيارة)', envAmountPlaceholder: 'المبلغ بالدرهم (DH)',
+        colorLabel: 'اللون:', addEnvBtn: '+ إضافة الخانة', yourEnvelopesTitle: 'خانات الميزانية',
+        envelopesUnit: 'خانات', emptyEnvelopes: 'لا توجد أي خانة بعد. أضف خانة جديدة أو اختر خانات جاهزة.',
+        spentLabel: 'المصروف: ', deleteBtn: 'حذف', remainingLabel: 'المتبقي في الخانة',
+        spendBtn: '- خصم مصروف', topUpBtn: '+ تعبئة الخانة',
+        chartAllocTitle: 'توزيع الأموال على الخانات', chartSpendTitle: 'مقارنة الرصيد المتبقي مقابل المصروفات',
+        chartRemSeries: 'المتبقي (DH)', chartSpentSeries: 'المصروف (DH)',
+        expensesLogTitle: 'سجل المصاريف الأخيرة', opsUnit: 'عملية', emptyExpenses: 'لا توجد أي مصروفات مسجلة.',
+        searchExpensePlaceholder: 'بحث في الملاحظات أو الخانات...', allEnvelopesOption: 'كل الخانات',
+        thisMonthLabel: 'هذا الشهر: ', prevMonthLabel: ' • الشهر الماضي: ',
+        nearLimitAlert: 'تنبيه: تجاوزت 80% من ميزانية خانة ', langChangedMsg: 'تم تغيير اللغة إلى العربية',
+        monthsBarTitle: 'أرشيف الشهور',
+        monthsBarSub: 'اضغط على أي شهر نشط لعرض مصاريفه؛ الشهور الفارغة غير متاحة',
+        activeMonthsUnit: 'شهر نشط',
+        monthSpentLabel: 'مجموع مصاريف الشهر',
+        monthOpsLabel: 'عدد العمليات',
+        monthClosedAlert: 'لا توجد مصاريف مسجلة في هذا الشهر بعد',
+        monthEndedNotify: 'انتهى شهر {month} • إجمالي المصاريف: {total}',
+        monthNames: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']
+      },
+      fr: {
+        dir: 'ltr', lang: 'fr', brandName: 'Mizaniyati', disconnected: 'Déconnecté', onlineSuffix: 'est en ligne',
+        profileBtn: 'Profil', exportPdf: '🖨️ PDF', backupBtn: 'JSON', restoreBtn: 'Importer', exportCsv: 'CSV', signOut: 'Déconnexion',
+        printNowBtn: '🖨️ Imprimer / PDF',
+        welcomeTitle: 'Bienvenue sur Mizaniyati', loginSub: 'Connectez-vous avec votre e-mail et mot de passe',
+        emailLabel: 'Adresse e-mail', passLabel: 'Mot de passe', passMinPlaceholder: 'Au moins 6 caractères',
+        signInBtn: 'Se connecter', noAccountText: 'Pas encore de compte ?', goRegisterBtn: 'Créer un compte',
+        registerTitle: 'Créer un nouveau compte', registerSub: 'Remplissez vos informations pour démarrer à 0',
+        firstNameLabel: 'Prénom', firstNamePlaceholder: 'Ex : Ahmed',
+        lastNameLabel: 'Nom', lastNamePlaceholder: 'Ex : Alami',
+        ageLabel: 'Âge', agePlaceholder: 'Ex : 24', signUpBtn: 'Créer le compte',
+        haveAccountText: 'Déjà un compte ?', goLoginBtn: 'Se connecter',
+        profileModalTitle: 'Profil personnel', profileModalSub: 'Modifiez vos infos et votre photo depuis la galerie',
+        albumTag: '📷 Galerie', pickPhotoBtn: 'Choisir une photo', removePhotoBtn: 'Supprimer la photo',
+        cancelBtn: 'Annuler', confirmBtn: 'Confirmer', saveChangesBtn: 'Enregistrer',
+        statTotalTitle: 'Montant total', statTotalSub: 'Capital actuel',
+        statAllocTitle: 'Total alloué', statAllocSub: 'Reste dans les enveloppes',
+        statUnallocTitle: 'Non alloué', statUnallocSub: 'Fonds non répartis',
+        statSpentTitle: 'Total des dépenses',
+        updateTotalLabel: 'Mettre à jour le montant total :', saveBalanceBtn: 'Enregistrer', addMoneyBtn: '+ Ajouter',
+        seedEnvelopesBtn: '✨ Enveloppes types', addEnvSectionTitle: 'Ajouter une nouvelle enveloppe',
+        optClothes: '👕 Vêtements', optCar: '🚗 Voiture & Carburant', optFood: '🛒 Alimentation & Courses',
+        optBills: '🧾 Factures & Internet', optOuting: '☕ Sorties & Café', optSavings: '💰 Épargne',
+        optHealth: '🏥 Santé & Pharmacie', optOther: '📦 Autre catégorie',
+        envNamePlaceholder: 'Nom (ex : Voiture)', envAmountPlaceholder: 'Montant en DH',
+        colorLabel: 'Couleur :', addEnvBtn: '+ Ajouter', yourEnvelopesTitle: 'Vos enveloppes',
+        envelopesUnit: 'enveloppes', emptyEnvelopes: 'Aucune enveloppe pour le moment.',
+        spentLabel: 'Dépensé : ', deleteBtn: 'Supprimer', remainingLabel: 'Reste',
+        spendBtn: '- Déduire', topUpBtn: '+ Recharger',
+        chartAllocTitle: 'Répartition par enveloppe', chartSpendTitle: 'Restant vs Dépenses',
+        chartRemSeries: 'Restant (DH)', chartSpentSeries: 'Dépensé (DH)',
+        expensesLogTitle: 'Historique des dépenses', opsUnit: 'opérations', emptyExpenses: 'Aucune dépense enregistrée.',
+        searchExpensePlaceholder: 'Rechercher...', allEnvelopesOption: 'Toutes les enveloppes',
+        thisMonthLabel: 'Ce mois : ', prevMonthLabel: ' • Mois dernier : ',
+        nearLimitAlert: 'Alerte : 80% ou plus utilisé dans ', langChangedMsg: 'Langue changée en Français',
+        monthsBarTitle: 'Archives mensuelles',
+        monthsBarSub: 'Cliquez sur un mois actif pour voir ses dépenses ; les mois vides sont verrouillés',
+        activeMonthsUnit: 'mois actifs',
+        monthSpentLabel: 'Dépenses du mois',
+        monthOpsLabel: 'Opérations',
+        monthClosedAlert: 'Aucune dépense enregistrée pour ce mois',
+        monthEndedNotify: 'Fin du mois {month} • Dépenses : {total}',
+        monthNames: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc']
+      },
+      en: {
+        dir: 'ltr', lang: 'en', brandName: 'Mizaniyati', disconnected: 'Disconnected', onlineSuffix: 'is online now',
+        profileBtn: 'Profile', exportPdf: '🖨️ PDF', backupBtn: 'JSON', restoreBtn: 'Restore', exportCsv: 'CSV', signOut: 'Sign Out',
+        printNowBtn: '🖨️ Print / Save PDF',
+        welcomeTitle: 'Welcome to Mizaniyati', loginSub: 'Sign in with your email and password',
+        emailLabel: 'Email Address', passLabel: 'Password', passMinPlaceholder: 'At least 6 characters',
+        signInBtn: 'Sign In', noAccountText: 'Don’t have an account?', goRegisterBtn: 'Create Account',
+        registerTitle: 'Create a New Account', registerSub: 'Fill in your details to start with 0',
+        firstNameLabel: 'First Name', firstNamePlaceholder: 'e.g. Ahmed',
+        lastNameLabel: 'Last Name', lastNamePlaceholder: 'e.g. Alami',
+        ageLabel: 'Age', agePlaceholder: 'e.g. 24', signUpBtn: 'Create Account & Enter',
+        haveAccountText: 'Already have an account?', goLoginBtn: 'Sign In',
+        profileModalTitle: 'Personal Profile', profileModalSub: 'Edit your details and picture from your album',
+        albumTag: '📷 Album', pickPhotoBtn: 'Pick Photo', removePhotoBtn: 'Remove Photo',
+        cancelBtn: 'Cancel', confirmBtn: 'Confirm', saveChangesBtn: 'Save Changes',
+        statTotalTitle: 'Total Balance', statTotalSub: 'Current funds',
+        statAllocTitle: 'Total Allocated', statAllocSub: 'Remaining in envelopes',
+        statUnallocTitle: 'Unallocated', statUnallocSub: 'Unassigned funds',
+        statSpentTitle: 'Total Expenses',
+        updateTotalLabel: 'Update Total Balance:', saveBalanceBtn: 'Save Balance', addMoneyBtn: '+ Add Funds',
+        seedEnvelopesBtn: '✨ Starter Envelopes', addEnvSectionTitle: 'Add New Budget Envelope',
+        optClothes: '👕 Clothes', optCar: '🚗 Car & Fuel', optFood: '🛒 Food & Groceries',
+        optBills: '🧾 Bills & Internet', optOuting: '☕ Outings & Coffee', optSavings: '💰 Savings',
+        optHealth: '🏥 Health & Pharmacy', optOther: '📦 Other Category',
+        envNamePlaceholder: 'Envelope name (e.g. Car)', envAmountPlaceholder: 'Amount in DH',
+        colorLabel: 'Color:', addEnvBtn: '+ Add Envelope', yourEnvelopesTitle: 'Your Envelopes',
+        envelopesUnit: 'envelopes', emptyEnvelopes: 'No envelopes yet.',
+        spentLabel: 'Spent: ', deleteBtn: 'Delete', remainingLabel: 'Remaining',
+        spendBtn: '- Deduct', topUpBtn: '+ Top Up',
+        chartAllocTitle: 'Funds Distribution', chartSpendTitle: 'Remaining vs Expenses',
+        chartRemSeries: 'Remaining (DH)', chartSpentSeries: 'Spent (DH)',
+        expensesLogTitle: 'Recent Expenses', opsUnit: 'entries', emptyExpenses: 'No expenses recorded yet.',
+        searchExpensePlaceholder: 'Search notes or envelopes...', allEnvelopesOption: 'All Envelopes',
+        thisMonthLabel: 'This month: ', prevMonthLabel: ' • Last month: ',
+        nearLimitAlert: 'Alert: 80%+ used in ', langChangedMsg: 'Language switched to English',
+        monthsBarTitle: 'Monthly Archive',
+        monthsBarSub: 'Tap an active month to view spending; empty months stay locked',
+        activeMonthsUnit: 'active months',
+        monthSpentLabel: 'Monthly Spent',
+        monthOpsLabel: 'Transactions',
+        monthClosedAlert: 'No expenses recorded for this month yet',
+        monthEndedNotify: '{month} ended • Total spent: {total}',
+        monthNames: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      }
+    };
+
+    let currentLang = localStorage.getItem('mizani_lang') || 'darija';
+    if (!I18N[currentLang]) currentLang = 'darija';
+    function t(key) { return (I18N[currentLang] && I18N[currentLang][key]) || I18N.darija[key] || key; }
+
     const DEFAULT_SB_URL = 'https://pytjlficqpcuhflciwce.supabase.co';
     const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB5dGpsZmljcXBjdWhmbGNpd2NlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMDI5NTIsImV4cCI6MjExMTg3ODk1Mn0.R-70hAsarbSlFt9lWhlUeR7scDnAH0LGuaPDxDfC7CU';
 
-    let supabaseClient = null;
-    let currentUser = null;
-    let allocationChartInstance = null;
-    let spendingChartInstance = null;
+    let supabaseClient = null, currentUser = null, allocationChartInstance = null, spendingChartInstance = null, draftAvatarDataUrl = '';
 
     function createEmptyUserState() {
-      return {
-        totalBalance: 0,
-        envelopes: [],
-        expenses: []
-      };
+      return { totalBalance: 0, envelopes: [], expenses: [], profile: { firstName: '', lastName: '', age: '', avatar: '' }, lastSeenMonthKey: '' };
     }
-
     let state = createEmptyUserState();
 
-    // إشعارات ونوافذ داخلية بالكامل بلا نوافذ المتصفح
     const MizaniUI = (() => {
       function escapeHtml(str) {
-        return String(str ?? '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;');
+        return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       }
 
-      function notify(message, type = 'info', duration = 3200) {
+      function notify(message, type = 'info', duration = 3600) {
         const container = document.getElementById('mizani-toast-container');
         if (!container) return;
-
         const map = {
-          success: { badge: 'تم', badgeCls: 'bg-emerald-500/20 text-emerald-300', borderCls: 'border-emerald-500/40' },
-          error:   { badge: 'تنبيه', badgeCls: 'bg-rose-500/20 text-rose-300', borderCls: 'border-rose-500/40' },
-          info:    { badge: 'إشعار', badgeCls: 'bg-sky-500/20 text-sky-300', borderCls: 'border-sky-500/40' }
+          success: { badge: '✓', badgeCls: 'bg-emerald-500/20 text-emerald-300', borderCls: 'border-emerald-500/40' },
+          error:   { badge: '!', badgeCls: 'bg-rose-500/20 text-rose-300', borderCls: 'border-rose-500/40' },
+          info:    { badge: 'i', badgeCls: 'bg-sky-500/20 text-sky-300', borderCls: 'border-sky-500/40' }
         };
         const style = map[type] || map.info;
-
         const el = document.createElement('div');
         el.className = `pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border ${style.borderCls} bg-slate-900/95 px-4 py-3 text-xs sm:text-sm text-slate-100 shadow-2xl backdrop-blur-md transition-all duration-200 opacity-0 -translate-y-2`;
-        el.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${style.badgeCls}">${style.badge}</span>
-            <span class="leading-snug break-words">${escapeHtml(message)}</span>
-          </div>
-          <button type="button" class="text-slate-400 hover:text-white text-xs px-1 cursor-pointer">✕</button>
-        `;
-
-        const close = () => {
-          el.classList.add('opacity-0', '-translate-y-2');
-          setTimeout(() => el.remove(), 200);
-        };
+        el.innerHTML = `<div class="flex items-center gap-2.5 min-w-0"><span class="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${style.badgeCls}">${style.badge}</span><span class="leading-snug break-words">${escapeHtml(message)}</span></div><button type="button" class="text-slate-400 hover:text-white text-xs px-1 cursor-pointer">✕</button>`;
+        const close = () => { el.classList.add('opacity-0', '-translate-y-2'); setTimeout(() => el.remove(), 200); };
         el.querySelector('button').addEventListener('click', close);
         container.appendChild(el);
         requestAnimationFrame(() => el.classList.remove('opacity-0', '-translate-y-2'));
         if (duration > 0) setTimeout(close, duration);
       }
 
-      function dialog({
-        title = 'تأكيد',
-        message = '',
-        okText = 'تأكيد',
-        cancelText = 'إلغاء',
-        danger = false,
-        withInput = false,
-        inputType = 'number',
-        inputPlaceholder = '',
-        withExtraInput = false,
-        extraPlaceholder = ''
-      } = {}) {
+      function dialog({ title = 'تأكيد', message = '', okText = '', cancelText = '', danger = false, withInput = false, inputType = 'number', inputPlaceholder = '', withExtraInput = false, extraPlaceholder = '' } = {}) {
         return new Promise((resolve) => {
           const modal = document.getElementById('mizani-dialog-modal');
           const titleEl = document.getElementById('mizani-dialog-title');
@@ -444,111 +850,272 @@
 
           titleEl.textContent = title;
           msgEl.textContent = message;
-          okBtn.textContent = okText;
-          cancelBtn.textContent = cancelText;
-
-          okBtn.className = danger
-            ? 'rounded-xl bg-rose-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-rose-400 transition cursor-pointer'
-            : 'rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 transition cursor-pointer';
+          okBtn.textContent = okText || t('confirmBtn');
+          cancelBtn.textContent = cancelText || t('cancelBtn');
+          okBtn.className = danger ? 'rounded-xl bg-rose-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-rose-400 transition cursor-pointer' : 'rounded-xl bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-950 hover:bg-emerald-400 transition cursor-pointer';
 
           if (withInput) {
             inputsBox.classList.remove('hidden');
-            mainInput.type = inputType;
-            mainInput.value = '';
-            mainInput.placeholder = inputPlaceholder;
-            if (withExtraInput) {
-              extraInput.classList.remove('hidden');
-              extraInput.value = '';
-              extraInput.placeholder = extraPlaceholder;
-            } else {
-              extraInput.classList.add('hidden');
-            }
+            mainInput.type = inputType; mainInput.value = ''; mainInput.placeholder = inputPlaceholder;
+            if (withExtraInput) { extraInput.classList.remove('hidden'); extraInput.value = ''; extraInput.placeholder = extraPlaceholder; }
+            else { extraInput.classList.add('hidden'); }
           } else {
             inputsBox.classList.add('hidden');
           }
 
-          modal.classList.remove('hidden');
-          modal.classList.add('flex');
+          modal.classList.remove('hidden'); modal.classList.add('flex');
           if (withInput) setTimeout(() => mainInput.focus(), 50);
 
           const cleanup = (payload) => {
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-            okBtn.removeEventListener('click', onOk);
-            cancelBtn.removeEventListener('click', onCancel);
+            modal.classList.add('hidden'); modal.classList.remove('flex');
+            okBtn.removeEventListener('click', onOk); cancelBtn.removeEventListener('click', onCancel);
             resolve(payload);
           };
-
-          const onOk = () => {
-            if (!withInput) return cleanup(true);
-            cleanup({
-              confirmed: true,
-              value: mainInput.value,
-              extra: withExtraInput ? extraInput.value : ''
-            });
-          };
+          const onOk = () => !withInput ? cleanup(true) : cleanup({ confirmed: true, value: mainInput.value, extra: withExtraInput ? extraInput.value : '' });
           const onCancel = () => cleanup(withInput ? { confirmed: false } : false);
-
-          okBtn.addEventListener('click', onOk);
-          cancelBtn.addEventListener('click', onCancel);
+          okBtn.addEventListener('click', onOk); cancelBtn.addEventListener('click', onCancel);
         });
       }
 
       return { notify, dialog, escapeHtml };
     })();
 
-    // استخراج اسم المستخدم بشكل نظيف لعرضه في الشارة العلوية
+    function handleBackdropClick(event, modalId, closeFn) { if (event.target && event.target.id === modalId) closeFn(); }
+
+    function openPrintReportModal() {
+      if (!currentUser) return;
+      const totalBal = Number(state.totalBalance || 0);
+      const totalAlloc = state.envelopes.reduce((sum, e) => sum + Number(e.allocated || 0), 0);
+      const totalSpent = state.envelopes.reduce((sum, e) => sum + Number(e.spent || 0), 0);
+      const unallocated = totalBal - totalAlloc;
+
+      document.getElementById('printMetaText').textContent = `${getUserDisplayName(currentUser)} • ${new Date().toLocaleString()}`;
+      document.getElementById('printEnvHeading').textContent = t('yourEnvelopesTitle');
+      document.getElementById('printExpHeading').textContent = t('expensesLogTitle');
+      document.getElementById('thEnvName').textContent = t('yourEnvelopesTitle');
+      document.getElementById('thEnvRem').textContent = t('remainingLabel');
+      document.getElementById('thEnvSpent').textContent = t('spentLabel');
+      document.getElementById('thExpEnv').textContent = t('yourEnvelopesTitle');
+      document.getElementById('thExpNote').textContent = t('searchExpensePlaceholder');
+      document.getElementById('thExpDate').textContent = 'Date';
+      document.getElementById('thExpAmt').textContent = t('envAmountPlaceholder');
+
+      document.getElementById('printSummaryGrid').innerHTML = `
+        <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+          <div class="text-slate-400">${MizaniUI.escapeHtml(t('statTotalTitle'))}</div>
+          <div class="font-extrabold text-emerald-400 text-sm mt-0.5">${formatMoney(totalBal)}</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+          <div class="text-slate-400">${MizaniUI.escapeHtml(t('statAllocTitle'))}</div>
+          <div class="font-extrabold text-sky-400 text-sm mt-0.5">${formatMoney(totalAlloc)}</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+          <div class="text-slate-400">${MizaniUI.escapeHtml(t('statUnallocTitle'))}</div>
+          <div class="font-extrabold text-amber-400 text-sm mt-0.5">${formatMoney(unallocated)}</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-950/80 p-3">
+          <div class="text-slate-400">${MizaniUI.escapeHtml(t('statSpentTitle'))}</div>
+          <div class="font-extrabold text-rose-400 text-sm mt-0.5">${formatMoney(totalSpent)}</div>
+        </div>
+      `;
+
+      document.getElementById('printEnvelopesBody').innerHTML = state.envelopes.length
+        ? state.envelopes.map(env => `
+            <tr>
+              <td class="py-2 px-3 font-bold">${MizaniUI.escapeHtml(env.icon)} ${MizaniUI.escapeHtml(env.name)}</td>
+              <td class="py-2 px-3 text-emerald-400 font-bold">${formatMoney(env.allocated)}</td>
+              <td class="py-2 px-3 text-rose-400 font-bold">${formatMoney(env.spent)}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="3" class="py-3 px-3 text-center text-slate-400">${MizaniUI.escapeHtml(t('emptyEnvelopes'))}</td></tr>`;
+
+      document.getElementById('printExpensesBody').innerHTML = state.expenses.length
+        ? state.expenses.map(item => `
+            <tr>
+              <td class="py-2 px-3 font-bold">${MizaniUI.escapeHtml(item.envelopeIcon || '💸')} ${MizaniUI.escapeHtml(item.envelopeName)}</td>
+              <td class="py-2 px-3 text-slate-300">${MizaniUI.escapeHtml(item.note || '-')}</td>
+              <td class="py-2 px-3 text-slate-400">${MizaniUI.escapeHtml(item.date || '-')}</td>
+              <td class="py-2 px-3 text-rose-400 font-bold">-${formatMoney(item.amount)}</td>
+            </tr>
+          `).join('')
+        : `<tr><td colspan="4" class="py-3 px-3 text-center text-slate-400">${MizaniUI.escapeHtml(t('emptyExpenses'))}</td></tr>`;
+
+      const modal = document.getElementById('printReportModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePrintReportModal() {
+      const modal = document.getElementById('printReportModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
     function getUserDisplayName(user, fallbackName = '') {
+      const p = state.profile || {};
+      const pFull = `${(p.firstName || '').trim()} ${(p.lastName || '').trim()}`.trim();
+      if (pFull) return pFull;
       const meta = (user && user.user_metadata) || {};
-      const first = (meta.first_name || '').trim();
-      const last = (meta.last_name || '').trim();
-      const full = `${first} ${last}`.trim() || (fallbackName || '').trim() || (meta.full_name || '').trim();
+      const full = `${(meta.first_name || '').trim()} ${(meta.last_name || '').trim()}`.trim() || (fallbackName || '').trim() || (meta.full_name || '').trim();
       if (full) return full;
-      if (user && user.email) {
-        return user.email.split('@')[0];
-      }
-      return 'مستخدم';
+      return user && user.email ? user.email.split('@')[0] : 'User';
+    }
+
+    function renderAvatarElements() {
+      const avatarSrc = (state.profile && state.profile.avatar) || '';
+      const activeSrc = draftAvatarDataUrl !== '' ? draftAvatarDataUrl : avatarSrc;
+      const headerBtn = document.getElementById('headerAvatarBtn');
+      const modalBox = document.getElementById('modalAvatarBox');
+      if (headerBtn) headerBtn.innerHTML = avatarSrc ? `<img src="${avatarSrc}" alt="Avatar" class="w-full h-full object-cover" />` : 'م';
+      if (modalBox) modalBox.innerHTML = activeSrc ? `<img src="${activeSrc}" alt="Avatar" class="w-full h-full object-cover" />` : 'م';
     }
 
     function updateConnectedBadge(user, fallbackName = '') {
       const badge = document.getElementById('connectionBadge');
-      if (!user) {
-        badge.textContent = 'غير متصل';
-        return;
-      }
-      const displayName = getUserDisplayName(user, fallbackName);
-      badge.textContent = `${displayName} متصل الآن`;
+      renderAvatarElements();
+      if (!user) { badge.textContent = t('disconnected'); return; }
+      badge.textContent = `${getUserDisplayName(user, fallbackName)} ${t('onlineSuffix')}`;
     }
 
-    // عزل بيانات كل مستخدم حسب user.id ومسح أي مفاتيح عامة قديمة
-    function getUserStorageKey(userId) {
-      return `mizani_user_v2_${userId}`;
+    function applyTranslations() {
+      const pack = I18N[currentLang] || I18N.darija;
+      document.documentElement.dir = pack.dir;
+      document.documentElement.lang = pack.lang;
+      const langSelect = document.getElementById('langSelect');
+      if (langSelect) langSelect.value = currentLang;
+
+      document.querySelectorAll('[data-i18n]').forEach(el => { const k = el.getAttribute('data-i18n'); if (pack[k]) el.textContent = pack[k]; });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { const k = el.getAttribute('data-i18n-placeholder'); if (pack[k]) el.setAttribute('placeholder', pack[k]); });
+      document.querySelectorAll('[data-i18n-title]').forEach(el => { const k = el.getAttribute('data-i18n-title'); if (pack[k]) el.setAttribute('title', pack[k]); });
+      updateConnectedBadge(currentUser);
     }
+
+    function changeLanguage(lang) {
+      if (!I18N[lang]) return;
+      currentLang = lang;
+      localStorage.setItem('mizani_lang', lang);
+      applyTranslations();
+      if (currentUser) renderUI();
+      MizaniUI.notify(t('langChangedMsg'), 'info');
+    }
+
+    function openProfileModal() {
+      if (!currentUser) return MizaniUI.notify(t('loginSub'), 'info');
+      const p = state.profile || { firstName: '', lastName: '', age: '', avatar: '' };
+      const meta = (currentUser && currentUser.user_metadata) || {};
+      document.getElementById('editFirstName').value = p.firstName || meta.first_name || '';
+      document.getElementById('editLastName').value = p.lastName || meta.last_name || '';
+      document.getElementById('editAge').value = p.age || meta.age || '';
+      draftAvatarDataUrl = p.avatar || '';
+      renderAvatarElements();
+      const modal = document.getElementById('mizani-profile-modal');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+    }
+
+    function closeProfileModal() {
+      const modal = document.getElementById('mizani-profile-modal');
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+      draftAvatarDataUrl = '';
+      renderAvatarElements();
+    }
+
+    function handleProfilePhotoSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('image/')) return MizaniUI.notify('Image only', 'error');
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSize = 320;
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSize) { h = Math.round((h * maxSize) / w); w = maxSize; }
+          else if (h >= w && h > maxSize) { w = Math.round((w * maxSize) / h); h = maxSize; }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          draftAvatarDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          renderAvatarElements();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function removeProfilePhoto() {
+      draftAvatarDataUrl = 'NONE';
+      const modalBox = document.getElementById('modalAvatarBox');
+      if (modalBox) modalBox.innerHTML = 'م';
+    }
+
+    async function saveProfileChanges() {
+      if (!currentUser) return;
+      const firstName = document.getElementById('editFirstName').value.trim();
+      const lastName = document.getElementById('editLastName').value.trim();
+      const age = document.getElementById('editAge').value.trim();
+      let finalAvatar = state.profile?.avatar || '';
+      if (draftAvatarDataUrl === 'NONE') finalAvatar = '';
+      else if (draftAvatarDataUrl && draftAvatarDataUrl.startsWith('data:image')) finalAvatar = draftAvatarDataUrl;
+
+      state.profile = { firstName, lastName, age, avatar: finalAvatar };
+      saveStateForCurrentUser();
+      const sb = getClient();
+      if (sb) {
+        await sb.auth.updateUser({ data: { first_name: firstName, last_name: lastName, full_name: `${firstName} ${lastName}`.trim(), age } }).catch(() => {});
+      }
+      updateConnectedBadge(currentUser);
+      closeProfileModal();
+      MizaniUI.notify('✓', 'success');
+    }
+
+    function getUserStorageKey(userId) { return `mizani_user_v2_${userId}`; }
 
     function purgeSharedLegacyKeys() {
-      const keysToRemove = [];
+      const toRemove = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (!k) continue;
-        // إزالة أي مفاتيح قديمة من النسخ السابقة غير المرتبطة بـ mizani_user_v2_
-        if (k.startsWith('mizani_') && !k.startsWith('mizani_user_v2_')) {
-          keysToRemove.push(k);
+        if (k && k.startsWith('mizani_') && !k.startsWith('mizani_user_v2_') && k !== 'mizani_lang') toRemove.push(k);
+      }
+      toRemove.forEach((k) => localStorage.removeItem(k));
+    }
+
+    function getCurrentYearMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function checkMonthTransitionNotification() {
+      const curKey = getCurrentYearMonthKey();
+      const prevKey = state.lastSeenMonthKey;
+      if (prevKey && prevKey !== curKey) {
+        const [py, pm] = prevKey.split('-').map(Number);
+        const monthExpenses = state.expenses.filter(exp => {
+          const d = exp.ts ? new Date(exp.ts) : new Date(exp.date);
+          return !isNaN(d.getTime()) && d.getFullYear() === py && (d.getMonth() + 1) === pm;
+        });
+        if (monthExpenses.length > 0) {
+          const sum = monthExpenses.reduce((acc, x) => acc + Number(x.amount || 0), 0);
+          const mLabel = (t('monthNames')[pm - 1] || prevKey);
+          const msg = t('monthEndedNotify').replace('{month}', mLabel).replace('{total}', formatMoney(sum));
+          MizaniUI.notify(msg, 'info', 6000);
         }
       }
-      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      state.lastSeenMonthKey = curKey;
+      saveStateForCurrentUser();
     }
 
     function loadStateForCurrentUser() {
       purgeSharedLegacyKeys();
-      if (!currentUser || !currentUser.id) {
-        state = createEmptyUserState();
-        return;
-      }
+      if (!currentUser || !currentUser.id) { state = createEmptyUserState(); return; }
+      const meta = (currentUser && currentUser.user_metadata) || {};
       const key = getUserStorageKey(currentUser.id);
       try {
         const raw = localStorage.getItem(key);
         if (!raw) {
           state = createEmptyUserState();
+          state.profile = { firstName: meta.first_name || '', lastName: meta.last_name || '', age: meta.age || '', avatar: '' };
+          state.lastSeenMonthKey = getCurrentYearMonthKey();
           localStorage.setItem(key, JSON.stringify(state));
           return;
         }
@@ -556,11 +1123,16 @@
         state = {
           totalBalance: Number(parsed.totalBalance) || 0,
           envelopes: Array.isArray(parsed.envelopes) ? parsed.envelopes : [],
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+          profile: {
+            firstName: parsed.profile?.firstName ?? meta.first_name ?? '',
+            lastName: parsed.profile?.lastName ?? meta.last_name ?? '',
+            age: parsed.profile?.age ?? meta.age ?? '',
+            avatar: parsed.profile?.avatar ?? ''
+          },
+          lastSeenMonthKey: parsed.lastSeenMonthKey || getCurrentYearMonthKey()
         };
-      } catch {
-        state = createEmptyUserState();
-      }
+      } catch { state = createEmptyUserState(); }
     }
 
     function saveStateForCurrentUser() {
@@ -570,9 +1142,7 @@
 
     function getClient() {
       if (!DEFAULT_SB_URL || !DEFAULT_SB_KEY) return null;
-      if (!supabaseClient) {
-        supabaseClient = window.supabase.createClient(DEFAULT_SB_URL, DEFAULT_SB_KEY);
-      }
+      if (!supabaseClient) supabaseClient = window.supabase.createClient(DEFAULT_SB_URL, DEFAULT_SB_KEY);
       return supabaseClient;
     }
 
@@ -581,34 +1151,23 @@
       const registerView = document.getElementById('registerView');
       const feedback = document.getElementById('authFeedback');
       feedback.classList.add('hidden');
-
-      if (mode === 'register') {
-        loginView.classList.add('hidden');
-        registerView.classList.remove('hidden');
-      } else {
-        registerView.classList.add('hidden');
-        loginView.classList.remove('hidden');
-      }
+      if (mode === 'register') { loginView.classList.add('hidden'); registerView.classList.remove('hidden'); }
+      else { registerView.classList.add('hidden'); loginView.classList.remove('hidden'); }
     }
 
     function showAuthFeedback(msg, isError = true) {
       const el = document.getElementById('authFeedback');
       el.textContent = msg;
-      el.className = `rounded-xl p-3 text-xs font-semibold ${
-        isError
-          ? 'bg-rose-500/15 border border-rose-500/30 text-rose-300'
-          : 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'
-      }`;
+      el.className = `rounded-xl p-3 text-xs font-semibold ${isError ? 'bg-rose-500/15 border border-rose-500/30 text-rose-300' : 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'}`;
       el.classList.remove('hidden');
     }
 
     async function handleSignIn() {
       const sb = getClient();
-      if (!sb) return showAuthFeedback('إعدادات Supabase غير مكتملة.');
+      if (!sb) return showAuthFeedback('Supabase config missing.');
       const email = document.getElementById('loginEmail').value.trim();
       const password = document.getElementById('loginPassword').value;
-      if (!email || !password) return showAuthFeedback('دخل البريد الإلكتروني وكلمة السر.');
-
+      if (!email || !password) return showAuthFeedback('Email & password required.');
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) return showAuthFeedback(error.message);
       await activateSession(data.user);
@@ -616,37 +1175,32 @@
 
     async function handleSignUp() {
       const sb = getClient();
-      if (!sb) return showAuthFeedback('إعدادات Supabase غير مكتملة.');
-
+      if (!sb) return showAuthFeedback('Supabase config missing.');
       const firstName = document.getElementById('regFirstName').value.trim();
       const lastName = document.getElementById('regLastName').value.trim();
       const age = document.getElementById('regAge').value.trim();
       const email = document.getElementById('regEmail').value.trim();
       const password = document.getElementById('regPassword').value;
-
-      if (!email || !password) return showAuthFeedback('دخل البريد الإلكتروني وكلمة السر.');
-      if (password.length < 6) return showAuthFeedback('كلمة السر خاص تكون فيها 6 أحرف على الأقل.');
-
+      if (!email || !password) return showAuthFeedback('Email & password required.');
+      if (password.length < 6) return showAuthFeedback('Password >= 6 chars.');
       const combinedName = `${firstName} ${lastName}`.trim();
 
       const { data, error } = await sb.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { first_name: firstName, last_name: lastName, full_name: combinedName, age }
-        }
+        email, password, options: { data: { first_name: firstName, last_name: lastName, full_name: combinedName, age } }
       });
-
       if (error) return showAuthFeedback(error.message);
 
       if (data.user && data.session) {
-        // تصفير أي بيانات سابقة وبدء حساب جديد نظيف بـ 0
         purgeSharedLegacyKeys();
         localStorage.removeItem(getUserStorageKey(data.user.id));
         await activateSession(data.user, combinedName);
-        MizaniUI.notify(`مرحباً بك ${getUserDisplayName(data.user, combinedName)}! ميزانيتك تبدأ من 0`, 'success');
+        state.profile = { firstName, lastName, age, avatar: '' };
+        state.lastSeenMonthKey = getCurrentYearMonthKey();
+        saveStateForCurrentUser();
+        updateConnectedBadge(data.user, combinedName);
+        MizaniUI.notify(`${getUserDisplayName(data.user, combinedName)} ${t('onlineSuffix')}`, 'success');
       } else {
-        showAuthFeedback('تم إنشاء الحساب! تفقد بريدك الإلكتروني لتأكيد الحساب ثم سجل الدخول.', false);
+        showAuthFeedback('Check your email to confirm your account.', false);
       }
     }
 
@@ -660,12 +1214,13 @@
       document.getElementById('headerActions').classList.add('hidden');
       document.getElementById('authSection').classList.remove('hidden');
       updateConnectedBadge(null);
-      MizaniUI.notify('تم تسجيل الخروج بنجاح', 'info');
+      MizaniUI.notify(t('signOut'), 'info');
     }
 
     async function activateSession(user, fallbackName = '') {
       currentUser = user;
       loadStateForCurrentUser();
+      checkMonthTransitionNotification();
       document.getElementById('authSection').classList.add('hidden');
       document.getElementById('dashboardSection').classList.remove('hidden');
       document.getElementById('headerActions').classList.remove('hidden');
@@ -673,39 +1228,26 @@
       renderUI();
     }
 
-    function formatMoney(val) {
-      return `${Number(val || 0).toFixed(2)} DH`;
-    }
+    function formatMoney(val) { return `${Number(val || 0).toFixed(2)} DH`; }
 
     function updateTotalBalance() {
       const val = parseFloat(document.getElementById('totalBalanceInput').value);
-      if (isNaN(val) || val < 0) {
-        return MizaniUI.notify('دخل مبلغ صحيح أكبر من أو يساوي 0', 'error');
-      }
+      if (isNaN(val) || val < 0) return MizaniUI.notify('Invalid amount', 'error');
       state.totalBalance = val;
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify('تم تحديث المبلغ الإجمالي', 'success');
+      MizaniUI.notify('✓', 'success');
     }
 
     async function addMoneyToTotal() {
-      const res = await MizaniUI.dialog({
-        title: 'زيادة مبلغ جديد',
-        message: 'شحال بغيتي تزيد على المبلغ الإجمالي (DH)؟',
-        okText: 'إضافة',
-        withInput: true,
-        inputType: 'number',
-        inputPlaceholder: 'مثال: 1000'
-      });
+      const res = await MizaniUI.dialog({ title: t('addMoneyBtn'), message: t('addMoneyBtn'), withInput: true, inputType: 'number', inputPlaceholder: '1000' });
       if (!res.confirmed) return;
       const addVal = parseFloat(res.value);
-      if (isNaN(addVal) || addVal <= 0) {
-        return MizaniUI.notify('دخل مبلغ أكبر من 0', 'error');
-      }
+      if (isNaN(addVal) || addVal <= 0) return MizaniUI.notify('Invalid amount', 'error');
       state.totalBalance = Number(state.totalBalance || 0) + addVal;
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify(`تمت إضافة ${formatMoney(addVal)} للمبلغ الإجمالي`, 'success');
+      MizaniUI.notify(`+${formatMoney(addVal)}`, 'success');
     }
 
     async function createEnvelope() {
@@ -713,65 +1255,44 @@
       const amount = parseFloat(document.getElementById('newEnvAmount').value) || 0;
       const icon = document.getElementById('newEnvIcon').value;
       const color = document.getElementById('newEnvColor').value;
+      if (!name) return MizaniUI.notify(t('envNamePlaceholder'), 'error');
+      if (amount < 0) return MizaniUI.notify('Invalid amount', 'error');
 
-      if (!name) return MizaniUI.notify('كتب اسم الخانة أولاً.', 'error');
-      if (amount < 0) return MizaniUI.notify('المبلغ ما خاصوش يكون سالب.', 'error');
-
-      const ok = await MizaniUI.dialog({
-        title: 'تأكيد إضافة خانة',
-        message: `واش بغيتي تضيف خانة "${name}" بمبلغ ${formatMoney(amount)}؟`,
-        okText: 'إضافة الخانة'
-      });
+      const ok = await MizaniUI.dialog({ title: t('addEnvBtn'), message: `${name} (${formatMoney(amount)})` });
       if (!ok) return;
 
       state.envelopes.push({
         id: 'env_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name,
-        icon,
-        color,
+        name, icon, color,
+        initialAllocated: Math.max(amount, 0),
         allocated: amount,
         spent: 0
       });
-
       document.getElementById('newEnvName').value = '';
       document.getElementById('newEnvAmount').value = '';
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify(`تمت إضافة خانة "${name}"`, 'success');
+      MizaniUI.notify(`✓ ${name}`, 'success');
     }
 
     async function seedDefaultEnvelopes() {
-      const ok = await MizaniUI.dialog({
-        title: 'خانات جاهزة',
-        message: 'واش بغيتي نزيد ليك الخانات الجاهزة (اللباس، الطوموبيل، الماكلة، الفواتير، الادخار) برصيد 0؟',
-        okText: 'إضافة'
-      });
+      const ok = await MizaniUI.dialog({ title: t('seedEnvelopesBtn'), message: t('seedEnvelopesBtn') });
       if (!ok) return;
-
       const presets = [
-        { name: 'اللباس', icon: '👕', color: '#38bdf8' },
-        { name: 'الطوموبيل والوقود', icon: '🚗', color: '#f59e0b' },
-        { name: 'الماكلة والتقدية', icon: '🛒', color: '#10b981' },
-        { name: 'الفواتير والانترنت', icon: '🧾', color: '#a855f7' },
-        { name: 'الادخار', icon: '💰', color: '#22c55e' }
+        { name: t('optClothes').replace(/^[^\s]+\s/, ''), icon: '👕', color: '#38bdf8' },
+        { name: t('optCar').replace(/^[^\s]+\s/, ''), icon: '🚗', color: '#f59e0b' },
+        { name: t('optFood').replace(/^[^\s]+\s/, ''), icon: '🛒', color: '#10b981' },
+        { name: t('optBills').replace(/^[^\s]+\s/, ''), icon: '🧾', color: '#a855f7' },
+        { name: t('optSavings').replace(/^[^\s]+\s/, ''), icon: '💰', color: '#22c55e' }
       ];
-
       presets.forEach((p, idx) => {
         if (!state.envelopes.some(e => e.name === p.name)) {
-          state.envelopes.push({
-            id: 'env_' + Date.now() + '_' + idx,
-            name: p.name,
-            icon: p.icon,
-            color: p.color,
-            allocated: 0,
-            spent: 0
-          });
+          state.envelopes.push({ id: 'env_' + Date.now() + '_' + idx, name: p.name, icon: p.icon, color: p.color, initialAllocated: 0, allocated: 0, spent: 0 });
         }
       });
-
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify('تمت إضافة الخانات الجاهزة', 'success');
+      MizaniUI.notify('✓', 'success');
     }
 
     async function spendFromEnvelope(envId) {
@@ -779,22 +1300,17 @@
       if (!env) return;
 
       const res = await MizaniUI.dialog({
-        title: `خصم مصروف • ${env.name}`,
-        message: 'دخل المبلغ اللي صرفتي وملاحظة قصيرة (اختياري):',
-        okText: 'خصم',
-        withInput: true,
-        inputType: 'number',
-        inputPlaceholder: 'المبلغ بالدرهم (DH)',
-        withExtraInput: true,
-        extraPlaceholder: 'ملاحظة (اختياري)'
+        title: `${t('spendBtn')} • ${env.name}`,
+        message: t('envAmountPlaceholder'),
+        withInput: true, inputType: 'number', inputPlaceholder: 'DH',
+        withExtraInput: true, extraPlaceholder: '...'
       });
       if (!res.confirmed) return;
-
       const amount = parseFloat(res.value);
-      if (isNaN(amount) || amount <= 0) {
-        return MizaniUI.notify('دخل مبلغ صحيح أكبر من 0.', 'error');
-      }
+      if (isNaN(amount) || amount <= 0) return MizaniUI.notify('Invalid amount', 'error');
 
+      const prevInitial = Number(env.initialAllocated ?? (Number(env.allocated || 0) + Number(env.spent || 0)));
+      env.initialAllocated = Math.max(prevInitial, Number(env.allocated || 0) + Number(env.spent || 0));
       env.allocated = Math.max(0, Number(env.allocated || 0) - amount);
       env.spent = Number(env.spent || 0) + amount;
       state.totalBalance = Math.max(0, Number(state.totalBalance || 0) - amount);
@@ -805,80 +1321,233 @@
         envelopeIcon: env.icon,
         amount,
         note: (res.extra || '').trim(),
-        date: new Date().toLocaleString('ar-MA')
+        date: new Date().toLocaleString(),
+        ts: Date.now()
       });
 
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify(`تم خصم ${formatMoney(amount)} من "${env.name}"`, 'success');
+      MizaniUI.notify(`-${formatMoney(amount)}`, 'success');
+
+      if (env.initialAllocated > 0 && (env.spent / env.initialAllocated) >= 0.8) {
+        MizaniUI.notify(`${t('nearLimitAlert')}"${env.name}"`, 'error', 4500);
+      }
     }
 
     async function topUpEnvelope(envId) {
       const env = state.envelopes.find(e => e.id === envId);
       if (!env) return;
-
-      const res = await MizaniUI.dialog({
-        title: `تعبئة الخانة • ${env.name}`,
-        message: 'شحال بغيتي تزيد فهاد الخانة (DH)؟',
-        okText: 'تعبئة',
-        withInput: true,
-        inputType: 'number',
-        inputPlaceholder: 'المبلغ بالدرهم (DH)'
-      });
+      const res = await MizaniUI.dialog({ title: `${t('topUpBtn')} • ${env.name}`, message: t('envAmountPlaceholder'), withInput: true, inputType: 'number', inputPlaceholder: 'DH' });
       if (!res.confirmed) return;
-
       const amount = parseFloat(res.value);
-      if (isNaN(amount) || amount <= 0) {
-        return MizaniUI.notify('دخل مبلغ أكبر من 0.', 'error');
-      }
-
+      if (isNaN(amount) || amount <= 0) return MizaniUI.notify('Invalid amount', 'error');
       env.allocated = Number(env.allocated || 0) + amount;
+      env.initialAllocated = Number(env.initialAllocated || 0) + amount;
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify(`تمت تعبئة "${env.name}" بـ ${formatMoney(amount)}`, 'success');
+      MizaniUI.notify(`+${formatMoney(amount)}`, 'success');
     }
 
     async function deleteEnvelope(envId) {
       const env = state.envelopes.find(e => e.id === envId);
       if (!env) return;
-
-      const ok = await MizaniUI.dialog({
-        title: 'حذف الخانة',
-        message: `واش متأكد بغيتي تحذف خانة "${env.name}"؟`,
-        okText: 'حذف',
-        danger: true
-      });
+      const ok = await MizaniUI.dialog({ title: t('deleteBtn'), message: `${t('deleteBtn')} "${env.name}"?`, okText: t('deleteBtn'), danger: true });
       if (!ok) return;
-
       state.envelopes = state.envelopes.filter(e => e.id !== envId);
       saveStateForCurrentUser();
       renderUI();
-      MizaniUI.notify(`تم حذف خانة "${env.name}"`, 'info');
+      MizaniUI.notify('✓', 'info');
+    }
+
+    function getExpensesByMonthIndex() {
+      const map = Array.from({ length: 12 }, () => []);
+      state.expenses.forEach(exp => {
+        const d = exp.ts ? new Date(exp.ts) : new Date(exp.date);
+        if (!isNaN(d.getTime())) {
+          map[d.getMonth()].push(exp);
+        }
+      });
+      return map;
+    }
+
+    function renderMonthsStrip() {
+      const strip = document.getElementById('monthsStrip');
+      const badge = document.getElementById('activeMonthsBadge');
+      if (!strip) return;
+
+      const byMonth = getExpensesByMonthIndex();
+      const names = t('monthNames');
+      const curMonthIdx = new Date().getMonth();
+      const activeCount = byMonth.filter(list => list.length > 0).length;
+
+      if (badge) badge.textContent = `${activeCount} ${t('activeMonthsUnit')}`;
+
+      strip.innerHTML = names.map((mName, idx) => {
+        const list = byMonth[idx];
+        const hasData = list.length > 0;
+        const totalM = list.reduce((s, x) => s + Number(x.amount || 0), 0);
+        const isCurrent = idx === curMonthIdx;
+
+        if (!hasData) {
+          return `
+            <button
+              type="button"
+              disabled
+              onclick="openMonthModal(${idx})"
+              class="rounded-xl border border-slate-800/70 bg-slate-950/40 px-2 py-2.5 text-center opacity-40 cursor-not-allowed select-none"
+            >
+              <div class="text-xs">🔒</div>
+              <div class="text-[11px] font-bold text-slate-500 mt-0.5 truncate">${MizaniUI.escapeHtml(mName)}</div>
+              <div class="text-[10px] text-slate-600">0.00</div>
+            </button>
+          `;
+        }
+
+        return `
+          <button
+            type="button"
+            onclick="openMonthModal(${idx})"
+            class="rounded-xl border ${isCurrent ? 'border-emerald-500/60 bg-emerald-500/15 hover:bg-emerald-500/25' : 'border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/20'} px-2 py-2.5 text-center transition cursor-pointer"
+          >
+            <div class="text-xs">${isCurrent ? '✨' : '📂'}</div>
+            <div class="text-[11px] font-extrabold text-white mt-0.5 truncate">${MizaniUI.escapeHtml(mName)}</div>
+            <div class="text-[10px] font-bold ${isCurrent ? 'text-emerald-300' : 'text-sky-300'} truncate">${totalM.toFixed(0)} DH</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function openMonthModal(monthIdx) {
+      const byMonth = getExpensesByMonthIndex();
+      const list = byMonth[monthIdx] || [];
+      if (!list.length) {
+        return MizaniUI.notify(t('monthClosedAlert'), 'info');
+      }
+
+      const mName = t('monthNames')[monthIdx] || `#${monthIdx + 1}`;
+      const totalM = list.reduce((s, x) => s + Number(x.amount || 0), 0);
+
+      document.getElementById('monthModalTitle').textContent = mName;
+      document.getElementById('monthModalSub').textContent = t('monthSpentLabel');
+      document.getElementById('monthModalTotal').textContent = formatMoney(totalM);
+      document.getElementById('monthModalCount').textContent = `${list.length} ${t('opsUnit')}`;
+
+      document.getElementById('monthModalList').innerHTML = list.map(item => `
+        <div class="flex items-center justify-between gap-3 bg-slate-950/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <span>${MizaniUI.escapeHtml(item.envelopeIcon || '💸')}</span>
+            <div class="truncate">
+              <span class="font-bold text-white">${MizaniUI.escapeHtml(item.envelopeName)}</span>
+              ${item.note ? `<span class="text-slate-400"> • ${MizaniUI.escapeHtml(item.note)}</span>` : ''}
+              <div class="text-[10px] text-slate-500">${MizaniUI.escapeHtml(item.date || '')}</div>
+            </div>
+          </div>
+          <span class="font-extrabold text-rose-400 shrink-0">-${formatMoney(item.amount)}</span>
+        </div>
+      `).join('');
+
+      const modal = document.getElementById('mizani-month-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeMonthModal() {
+      const modal = document.getElementById('mizani-month-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function computeMonthlyTotals() {
+      const now = new Date();
+      const curY = now.getFullYear(), curM = now.getMonth();
+      const prevDate = new Date(curY, curM - 1, 1);
+      const prevY = prevDate.getFullYear(), prevM = prevDate.getMonth();
+
+      let thisMonth = 0, prevMonth = 0;
+      state.expenses.forEach(exp => {
+        const d = exp.ts ? new Date(exp.ts) : new Date(exp.date);
+        if (isNaN(d.getTime())) return;
+        if (d.getFullYear() === curY && d.getMonth() === curM) thisMonth += Number(exp.amount || 0);
+        else if (d.getFullYear() === prevY && d.getMonth() === prevM) prevMonth += Number(exp.amount || 0);
+      });
+      return { thisMonth, prevMonth };
+    }
+
+    function syncExpenseFilterOptions() {
+      const sel = document.getElementById('expenseFilterEnvelope');
+      if (!sel) return;
+      const currentVal = sel.value || 'ALL';
+      const options = [`<option value="ALL">${MizaniUI.escapeHtml(t('allEnvelopesOption'))}</option>`];
+      state.envelopes.forEach(e => {
+        options.push(`<option value="${MizaniUI.escapeHtml(e.name)}">${MizaniUI.escapeHtml(e.icon)} ${MizaniUI.escapeHtml(e.name)}</option>`);
+      });
+      sel.innerHTML = options.join('');
+      if ([...sel.options].some(o => o.value === currentVal)) sel.value = currentVal;
+    }
+
+    function renderExpensesList() {
+      const expList = document.getElementById('expensesList');
+      const query = (document.getElementById('expenseSearchInput')?.value || '').trim().toLowerCase();
+      const envFilter = document.getElementById('expenseFilterEnvelope')?.value || 'ALL';
+
+      const filtered = state.expenses.filter(item => {
+        const matchEnv = envFilter === 'ALL' || item.envelopeName === envFilter;
+        const matchText = !query ||
+          String(item.envelopeName || '').toLowerCase().includes(query) ||
+          String(item.note || '').toLowerCase().includes(query);
+        return matchEnv && matchText;
+      });
+
+      document.getElementById('expensesCount').textContent = `${filtered.length} ${t('opsUnit')}`;
+      if (!filtered.length) {
+        expList.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">${MizaniUI.escapeHtml(t('emptyExpenses'))}</p>`;
+        return;
+      }
+
+      expList.innerHTML = filtered.map(item => `
+        <div class="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800/80 rounded-xl px-4 py-2.5 text-xs">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span>${MizaniUI.escapeHtml(item.envelopeIcon || '💸')}</span>
+            <div class="truncate">
+              <span class="font-bold text-white">${MizaniUI.escapeHtml(item.envelopeName)}</span>
+              ${item.note ? `<span class="text-slate-400"> • ${MizaniUI.escapeHtml(item.note)}</span>` : ''}
+              <div class="text-[10px] text-slate-500">${MizaniUI.escapeHtml(item.date || '')}</div>
+            </div>
+          </div>
+          <span class="font-extrabold text-rose-400 shrink-0">-${formatMoney(item.amount)}</span>
+        </div>
+      `).join('');
     }
 
     function renderUI() {
+      renderAvatarElements();
+      renderMonthsStrip();
+      syncExpenseFilterOptions();
+
       const totalBal = Number(state.totalBalance || 0);
       const totalAlloc = state.envelopes.reduce((sum, e) => sum + Number(e.allocated || 0), 0);
       const totalSpent = state.envelopes.reduce((sum, e) => sum + Number(e.spent || 0), 0);
       const unallocated = totalBal - totalAlloc;
+      const { thisMonth, prevMonth } = computeMonthlyTotals();
 
       document.getElementById('statTotalBalance').textContent = formatMoney(totalBal);
       document.getElementById('statAllocated').textContent = formatMoney(totalAlloc);
       document.getElementById('statUnallocated').textContent = formatMoney(unallocated);
       document.getElementById('statTotalSpent').textContent = formatMoney(totalSpent);
+      document.getElementById('monthlyCompareText').textContent = `${t('thisMonthLabel')}${formatMoney(thisMonth)}${t('prevMonthLabel')}${formatMoney(prevMonth)}`;
       document.getElementById('totalBalanceInput').value = totalBal || '';
 
       const grid = document.getElementById('envelopesGrid');
-      document.getElementById('envelopesCount').textContent = `${state.envelopes.length} خانات`;
+      document.getElementById('envelopesCount').textContent = `${state.envelopes.length} ${t('envelopesUnit')}`;
 
       if (!state.envelopes.length) {
-        grid.innerHTML = `<div class="col-span-full bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">مازال ما عندك حتى خانة. زيد خانة جديدة من الفوق أو اضغط على "إضافة خانات جاهزة".</div>`;
+        grid.innerHTML = `<div class="col-span-full bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">${MizaniUI.escapeHtml(t('emptyEnvelopes'))}</div>`;
       } else {
         grid.innerHTML = state.envelopes.map(env => {
           const rem = Number(env.allocated || 0);
           const sp = Number(env.spent || 0);
-          const base = rem + sp;
-          const pct = base > 0 ? Math.min(100, Math.round((rem / base) * 100)) : 0;
+          const base = Number(env.initialAllocated ?? (rem + sp)) || (rem + sp);
+          const pct = base > 0 ? Math.min(100, Math.max(0, Math.round((rem / base) * 100))) : 0;
 
           return `
             <div class="bg-slate-900/85 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between gap-4">
@@ -887,15 +1556,15 @@
                   <span class="text-2xl">${MizaniUI.escapeHtml(env.icon)}</span>
                   <div>
                     <h4 class="font-extrabold text-white text-sm">${MizaniUI.escapeHtml(env.name)}</h4>
-                    <p class="text-[11px] text-slate-400">المصروف: ${formatMoney(sp)}</p>
+                    <p class="text-[11px] text-slate-400">${MizaniUI.escapeHtml(t('spentLabel'))}${formatMoney(sp)}</p>
                   </div>
                 </div>
-                <button onclick="deleteEnvelope('${env.id}')" class="text-xs text-rose-400 hover:text-rose-300 cursor-pointer">حذف</button>
+                <button onclick="deleteEnvelope('${env.id}')" class="text-xs text-rose-400 hover:text-rose-300 cursor-pointer">${MizaniUI.escapeHtml(t('deleteBtn'))}</button>
               </div>
 
               <div>
                 <div class="flex items-baseline justify-between mb-1.5">
-                  <span class="text-xs text-slate-400">الباقي فالخانة</span>
+                  <span class="text-xs text-slate-400">${MizaniUI.escapeHtml(t('remainingLabel'))}</span>
                   <span class="text-lg font-extrabold text-emerald-400">${formatMoney(rem)}</span>
                 </div>
                 <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
@@ -905,10 +1574,10 @@
 
               <div class="grid grid-cols-2 gap-2 pt-1">
                 <button onclick="spendFromEnvelope('${env.id}')" class="py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition cursor-pointer">
-                  - خصم مصروف
+                  ${MizaniUI.escapeHtml(t('spendBtn'))}
                 </button>
                 <button onclick="topUpEnvelope('${env.id}')" class="py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold transition cursor-pointer">
-                  + تعبئة الخانة
+                  ${MizaniUI.escapeHtml(t('topUpBtn'))}
                 </button>
               </div>
             </div>
@@ -916,26 +1585,7 @@
         }).join('');
       }
 
-      const expList = document.getElementById('expensesList');
-      document.getElementById('expensesCount').textContent = `${state.expenses.length} عملية`;
-      if (!state.expenses.length) {
-        expList.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">ما كاين حتى مصروف مسجل حالياً.</p>`;
-      } else {
-        expList.innerHTML = state.expenses.map(item => `
-          <div class="flex items-center justify-between gap-3 bg-slate-950/70 border border-slate-800/80 rounded-xl px-4 py-2.5 text-xs">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span>${MizaniUI.escapeHtml(item.envelopeIcon || '💸')}</span>
-              <div class="truncate">
-                <span class="font-bold text-white">${MizaniUI.escapeHtml(item.envelopeName)}</span>
-                ${item.note ? `<span class="text-slate-400"> • ${MizaniUI.escapeHtml(item.note)}</span>` : ''}
-                <div class="text-[10px] text-slate-500">${MizaniUI.escapeHtml(item.date || '')}</div>
-              </div>
-            </div>
-            <span class="font-extrabold text-rose-400 shrink-0">-${formatMoney(item.amount)}</span>
-          </div>
-        `).join('');
-      }
-
+      renderExpensesList();
       renderCharts();
     }
 
@@ -951,38 +1601,23 @@
       const allocCtx = document.getElementById('allocationChart').getContext('2d');
       allocationChartInstance = new Chart(allocCtx, {
         type: 'doughnut',
-        data: {
-          labels: labels.length ? labels : ['فارغ'],
-          datasets: [{
-            data: labels.length ? remData : [1],
-            backgroundColor: labels.length ? colors : ['#1e293b'],
-            borderWidth: 0
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Cairo' } } } }
-        }
+        data: { labels: labels.length ? labels : ['-'], datasets: [{ data: labels.length ? remData : [1], backgroundColor: labels.length ? colors : ['#1e293b'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Cairo' } } } } }
       });
 
       const spendCtx = document.getElementById('spendingChart').getContext('2d');
       spendingChartInstance = new Chart(spendCtx, {
         type: 'bar',
         data: {
-          labels: labels.length ? labels : ['فارغ'],
+          labels: labels.length ? labels : ['-'],
           datasets: [
-            { label: 'المتبقي (DH)', data: remData, backgroundColor: '#10b981', borderRadius: 6 },
-            { label: 'المصروف (DH)', data: spentData, backgroundColor: '#f43f5e', borderRadius: 6 }
+            { label: t('chartRemSeries'), data: remData, backgroundColor: '#10b981', borderRadius: 6 },
+            { label: t('chartSpentSeries'), data: spentData, backgroundColor: '#f43f5e', borderRadius: 6 }
           ]
         },
         options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            x: { ticks: { color: '#94a3b8', font: { family: 'Cairo' } }, grid: { display: false } },
-            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
-          },
+          responsive: true, maintainAspectRatio: false,
+          scales: { x: { ticks: { color: '#94a3b8', font: { family: 'Cairo' } }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } } },
           plugins: { legend: { labels: { color: '#cbd5e1', font: { family: 'Cairo' } } } }
         }
       });
@@ -990,44 +1625,78 @@
 
     function exportCSV() {
       if (!currentUser) return;
-      const rows = [['الخانة', 'المبلغ', 'الملاحظة', 'التاريخ']];
-      state.expenses.forEach(e => {
-        rows.push([e.envelopeName, e.amount, e.note || '', e.date || '']);
-      });
+      const rows = [['Envelope', 'Amount', 'Note', 'Date']];
+      state.expenses.forEach(e => rows.push([e.envelopeName, e.amount, e.note || '', e.date || '']));
       const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
       const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url;
-      a.download = `mizanity-${currentUser.id.slice(0, 6)}.csv`;
-      a.click();
+      a.href = url; a.download = `mizaniyati-${currentUser.id.slice(0, 6)}.csv`; a.click();
       URL.revokeObjectURL(url);
-      MizaniUI.notify('تم تصدير ملف CSV', 'success');
+      MizaniUI.notify('CSV ✓', 'success');
     }
 
-    function changeLanguage(lang) {
-      MizaniUI.notify(`تم تغيير اللغة إلى (${lang})`, 'info');
+    function exportBackupJSON() {
+      if (!currentUser) return;
+      const payload = { app: 'mizaniyati', exportedAt: new Date().toISOString(), data: state };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `mizaniyati-backup-${currentUser.id.slice(0, 6)}.json`; a.click();
+      URL.revokeObjectURL(url);
+      MizaniUI.notify('JSON ✓', 'success');
+    }
+
+    function handleImportBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !currentUser) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const incoming = parsed.data || parsed;
+          if (!incoming || typeof incoming !== 'object') return MizaniUI.notify('Invalid JSON', 'error');
+
+          const ok = await MizaniUI.dialog({ title: t('restoreBtn'), message: t('restoreBtn'), okText: t('confirmBtn') });
+          if (!ok) return;
+
+          state = {
+            totalBalance: Number(incoming.totalBalance) || 0,
+            envelopes: Array.isArray(incoming.envelopes) ? incoming.envelopes : [],
+            expenses: Array.isArray(incoming.expenses) ? incoming.expenses : [],
+            profile: {
+              firstName: incoming.profile?.firstName ?? state.profile?.firstName ?? '',
+              lastName: incoming.profile?.lastName ?? state.profile?.lastName ?? '',
+              age: incoming.profile?.age ?? state.profile?.age ?? '',
+              avatar: incoming.profile?.avatar ?? state.profile?.avatar ?? ''
+            },
+            lastSeenMonthKey: incoming.lastSeenMonthKey || getCurrentYearMonthKey()
+          };
+          saveStateForCurrentUser();
+          updateConnectedBadge(currentUser);
+          renderUI();
+          MizaniUI.notify('✓', 'success');
+        } catch {
+          MizaniUI.notify('Invalid JSON', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
       purgeSharedLegacyKeys();
+      applyTranslations();
       const sb = getClient();
       if (!sb) return;
 
       sb.auth.onAuthStateChange(async (_event, session) => {
-        if (session && session.user) {
-          await activateSession(session.user);
-        } else {
-          currentUser = null;
-          state = createEmptyUserState();
-          updateConnectedBadge(null);
-        }
+        if (session && session.user) await activateSession(session.user);
+        else { currentUser = null; state = createEmptyUserState(); updateConnectedBadge(null); }
       });
 
       const { data } = await sb.auth.getSession();
-      if (data && data.session && data.session.user) {
-        await activateSession(data.session.user);
-      }
+      if (data && data.session && data.session.user) await activateSession(data.session.user);
     });
   </script>
 </body>
