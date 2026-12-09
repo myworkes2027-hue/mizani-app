@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.myworkes2027_hue.twa",
+      "sha256_cert_fingerprints": [
+        "7E:54:FE:5E:DE:F1:66:F0:20:4C:EE:43:C3:05:B6:02:7D:77:37:D1:37:68:22:AD:38:1B:4E:6A:D1:CE:FD:67"
+      ]
+    }
+  }
+]
